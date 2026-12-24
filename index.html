@@ -1,174 +1,23 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>سيد الدبرياج</title>
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#111111">
-<link rel="icon" href="icon-192.png">
-<style>
-*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;touch-action:none;font-family:sans-serif}
-html,body{width:100%;height:100%;overflow:hidden;background:#111;color:#fff}
-canvas{position:fixed;inset:0;width:100%;height:100%}
-.pedal{position:fixed;bottom:10px;width:13vw;height:42vh;border:2px solid #fff6;border-radius:14px;background:#0008;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
-.pedal i{position:absolute;bottom:0;left:0;right:0;height:0;background:#f5a62388}
-.pedal b{position:relative;padding-bottom:10px;font-size:14px}
-#clutch{left:10px}#brake{left:calc(13vw + 20px)}#gas{right:10px}
-.g{position:fixed;right:calc(13vw + 20px);width:11vw;height:19vh;font-size:22px;border-radius:12px;border:2px solid #fff6;background:#0009;color:#fff}
-#up{bottom:calc(19vh + 20px)}#down{bottom:10px}
-#menu{position:fixed;inset:0;background:#000d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:8px;overflow:auto}
-#menu button{padding:9px 20px;font-size:15px;border:0;border-radius:10px;background:#f5a623;color:#111;font-weight:bold;min-width:240px}
-#menu button:disabled{opacity:.4}
-#menu p{font-size:13px;max-width:560px;line-height:1.6}
-</style>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b1020"><link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<canvas id="c"></canvas>
-<div class="pedal" id="clutch"><i></i><b>دبرياج</b></div>
-<div class="pedal" id="brake"><i></i><b>فرام</b></div>
-<div class="pedal" id="gas"><i></i><b>بنزين</b></div>
-<button class="g" id="up">▲</button><button class="g" id="down">▼</button>
+<div id="stage">
+<canvas id="gl"></canvas><canvas id="hud"></canvas>
+<div id="controls">
+<button class="steer" id="left">◀</button><button class="steer" id="right">▶</button>
+<div class="pedal" id="clutch"></div><div class="pedal" id="brake"></div><div class="pedal" id="gas"></div>
+<button class="gear" id="up">▲</button><button class="gear" id="down">▼</button>
+<button id="pause">❚❚</button>
+</div>
 <div id="menu"></div>
-<script>
-const $=id=>document.getElementById(id),cv=$('c'),x=cv.getContext('2d');
-const DIST=400,TOP=[0,15,25,36,48,62],PULL=[0,7.5,5.6,4.2,3.2,2.5],RED=7000;
-let save={money:0,level:1,engine:0,tyres:0};
-try{Object.assign(save,JSON.parse(localStorage.getItem('clutch')||'{}'))}catch(e){}
-const store=()=>{try{localStorage.setItem('clutch',JSON.stringify(save))}catch(e){}};
-let car,foe,time,count,state='menu',msg='',msgT=0,ac,osc,vol;
-const inp={clutch:0,gas:0,brake:0},held={};
-const say=(m,t=1.5)=>{msg=m;msgT=t};
-function reset(){car={v:0,d:0,rpm:900,gear:0,on:true,c:0};foe={v:0,d:0,t:0};time=0;count=3.5;msg=''}
-function torque(r){return r>=RED?0:Math.max(.35,1-Math.pow((r-4800)/5200,2))}
-function step(dt){
-  // الدبرياج بينزل فوراً وبيرجع بالتدريج
-  car.c=inp.clutch>car.c?inp.clutch:Math.max(inp.clutch,car.c-dt*1.8);
-  if(!car.on){car.rpm=0;car.v=Math.max(0,car.v-dt*4);if(car.c>.8){car.on=true;car.rpm=900;say('دار الموتور')}}
-  else{
-    const g=car.gear,e=g?Math.max(0,Math.min(1,(1-car.c-.15)/.7)):0,gas=inp.gas;
-    const power=1+save.engine*.1,grip=8+save.tyres*1.2;
-    car.rpm+=(900+gas*6300-car.rpm)*Math.min(1,dt*4*(1-e));
-    if(e>0){
-      const wheel=car.v/TOP[g]*RED,diff=car.rpm-wheel;
-      car.rpm+=(-diff*e*3+gas*1500*e)*dt;
-      let a=torque(car.rpm)*gas*PULL[g]*power*e;
-      if(diff<-300)a=Math.max(-6,diff/700)*e;
-      if(a>grip){a=grip*.65;say('العجلات عم تزحط!',.3)}
-      car.v+=a*dt;
-      if(car.rpm<500){car.on=false;say('طفى الموتور! ادعس دبرياج')}
-    }
-    car.rpm=Math.min(car.rpm,RED+200);
-  }
-  car.v=Math.max(0,car.v-dt*(inp.brake*9+.15+car.v*car.v*.0002));
-  car.d+=car.v*dt;
-}
-function shift(n){
-  if(state!=='race')return;
-  const g=Math.max(0,Math.min(5,car.gear+n));
-  if(g===car.gear)return;
-  if(car.c<.7){say('عم يقرقش! ادعس دبرياج أول');return}
-  car.gear=g;
-}
-function update(dt){
-  msgT-=dt;
-  if(state!=='race')return;
-  step(dt);
-  if(count>0){
-    count-=dt;
-    if(car.d>1){end(false,'انطلاق غلط! استنى الضو الأخضر')}
-    return;
-  }
-  time+=dt;
-  const top=36+save.level*2.2,acc=4+save.level*.4;
-  if(time>.35){foe.v+=acc*(1-foe.v/top)*dt;foe.d+=foe.v*dt}
-  if(car.d>=DIST)end(true);else if(foe.d>=DIST)end(false);
-}
-function end(win,why){
-  const prize=win?100+save.level*50:20;
-  const t=time.toFixed(2);
-  if(!why)save.money+=prize;
-  if(win)save.level++;
-  store();
-  menu((why||(win?'ربحت! 🏆':'خسرت'))+(why?'':` — وقتك ${t} ثانية، +${prize}$`));
-}
-function menu(title){
-  state='menu';inp.clutch=inp.gas=inp.brake=0;sound(0);
-  const m=$('menu');m.style.display='flex';
-  m.innerHTML=`<h2>${title||'سيد الدبرياج'}</h2><p>ادعس الدبرياج، حط الأول ▲، عطي بنزين، وارفع إصبعك عن الدبرياج وقت الأخضر. غيّر لفوق قبل الأحمر.</p><p>مصاري: ${save.money}$ — المرحلة ${save.level}</p>`;
-  const btn=(t,f,off)=>{const b=document.createElement('button');b.textContent=t;b.disabled=off;b.onclick=f;m.appendChild(b)};
-  btn('ابدأ السباق 🏁',start);
-  for(const [k,n] of [['engine','الموتور'],['tyres','الدواليب']]){
-    const cost=200*(save[k]+1),max=save[k]>=5;
-    btn(max?`${n}: كامل`:`طوّر ${n} (${save[k]}/5) — ${cost}$`,()=>{save.money-=cost;save[k]++;store();menu()},max||save.money<cost);
-  }
-}
-function start(){
-  reset();state='race';$('menu').style.display='none';
-  try{
-    if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();osc=ac.createOscillator();vol=ac.createGain();osc.type='sawtooth';vol.gain.value=0;osc.connect(vol).connect(ac.destination);osc.start()}
-    ac.resume();
-  }catch(e){}
-}
-function sound(on){if(!vol)return;vol.gain.value=on&&car.on?.03+inp.gas*.04:0;if(on)osc.frequency.value=30+car.rpm/35}
-function drawCar(px,py,col,s){
-  x.fillStyle=col;x.beginPath();x.roundRect(px,py,110*s,28*s,9*s);x.fill();
-  x.beginPath();x.roundRect(px+25*s,py-20*s,55*s,26*s,10*s);x.fill();
-  x.fillStyle='#bde';x.fillRect(px+33*s,py-15*s,38*s,13*s);
-  for(const w of [22,88]){x.fillStyle='#000';x.beginPath();x.arc(px+w*s,py+28*s,13*s,0,7);x.fill();x.fillStyle='#999';x.beginPath();x.arc(px+w*s,py+28*s,5*s,0,7);x.fill()}
-}
-function draw(){
-  const W=cv.width=innerWidth,H=cv.height=innerHeight;
-  x.direction='rtl';x.textAlign='center';
-  x.fillStyle='#1b2a4a';x.fillRect(0,0,W,H);
-  if(!car)return;
-  const road=H*.3,off=car.d*30;
-  x.fillStyle='#32456b';
-  for(let i=0;i<12;i++){const bx=((i*140-off*.25)%1680+1680)%1680-140;x.fillRect(bx,road-40-(i*37)%60,90,100)}
-  x.fillStyle='#333';x.fillRect(0,road,W,H*.25);
-  x.fillStyle='#fff';
-  for(let i=-1;i<W/80+1;i++)x.fillRect(i*80-off%80,road+H*.125,40,4);
-  const me=W*.25,fin=me+(DIST-car.d)*30;
-  if(fin<W)x.fillRect(fin,road,10,H*.25);
-  drawCar(me+(foe.d-car.d)*30,road+H*.04,'#3498db',.8);
-  drawCar(me,road+H*.16,'#e74c3c',1);
-  // شريط المسافة
-  x.fillStyle='#fff4';x.fillRect(W*.2,10,W*.6,6);
-  for(const [d,c] of [[foe.d,'#3498db'],[car.d,'#e74c3c']]){x.fillStyle=c;x.beginPath();x.arc(W*.8-W*.6*Math.min(1,d/DIST),13,8,0,7);x.fill()}
-  // عداد الدوران
-  const cx=W/2,cy=H-30,r=Math.min(H*.25,W*.14),ang=v=>Math.PI*(1+v/8000);
-  x.lineWidth=10;
-  for(const [a,b,c] of [[0,5500,'#777'],[5500,6500,'#2ecc71'],[6500,8000,'#e74c3c']]){x.strokeStyle=c;x.beginPath();x.arc(cx,cy,r,ang(a),ang(b));x.stroke()}
-  x.strokeStyle='#fff';x.lineWidth=4;x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+Math.cos(ang(car.rpm))*r*.9,cy+Math.sin(ang(car.rpm))*r*.9);x.stroke();
-  x.fillStyle='#fff';x.font='bold 30px sans-serif';x.fillText(car.gear||'N',cx,cy-r*.35);
-  x.font='15px sans-serif';x.fillText(Math.round(car.v*3.6)+' كم/س',cx,cy+22);
-  if(count>-.8){x.font='bold 44px sans-serif';x.fillStyle=count>0?'#f5a623':'#2ecc71';x.fillText(count>0?Math.ceil(count):'انطلق!',cx,H*.2)}
-  if(msgT>0){x.font='bold 20px sans-serif';x.fillStyle='#ff6';x.fillText(msg,cx,H*.62)}
-}
-// اللمس
-for(const id of ['clutch','gas','brake']){
-  const el=$(id),set=ev=>{const b=el.getBoundingClientRect();
-    // اللمس بأي مكان فوق الثلث = دعسة كاملة
-    inp[id]=Math.max(0,Math.min(1,(b.bottom-ev.clientY)/(b.height*.65)));};
-  el.onpointerdown=ev=>{held[id]=ev.pointerId;el.setPointerCapture(ev.pointerId);set(ev)};
-  el.onpointermove=ev=>{if(held[id]===ev.pointerId)set(ev)};
-  el.onpointerup=el.onpointercancel=()=>{held[id]=null;inp[id]=0};
-}
-$('up').onpointerdown=()=>shift(1);
-$('down').onpointerdown=()=>shift(-1);
-let last=0;
-function loop(now){
-  const dt=Math.min(.05,(now-last)/1000||0);last=now;
-  update(dt);
-  $('clutch').firstChild.style.height=(car?car.c:0)*100+'%';
-  $('gas').firstChild.style.height=inp.gas*100+'%';
-  $('brake').firstChild.style.height=inp.brake*100+'%';
-  if(state==='race')sound(1);
-  draw();
-  requestAnimationFrame(loop);
-}
-reset();menu();requestAnimationFrame(loop);
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
-</script>
+</div>
+<script src="engine.js"></script><script src="story.js"></script><script src="game.js"></script>
 </body>
 </html>
