@@ -25,17 +25,20 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 let W=1200,H=540,K=1,rot=false,state='menu',mode=null,mission=null,race=null,car,traffic=[],foes=[],msg='',msgT=0,paused=false,time=0,count=0,clock=0;
 const say=(m,t=2)=>{msg=m;msgT=t};
 const pedal={clutch:0,gas:0,brake:0};let held={};
-const newCar=on=>({v:0,d:0,rpm:on?900:0,gear:0,on,c:0,lane:3,ly:3,temp:30,dmg:0,n2o:1,boost:0,hit:0,spin:0,knob:{col:1,row:0},tb:0,ws:0,burn:false,broken:false,flame:0,knock:0,lastGas:0,rear:0,R:{y:0,v:0},F:{y:0,v:0}});
+const newCar=on=>({v:0,d:0,rpm:on?900:0,gear:0,on,c:0,lane:3,ly:3,temp:30,dmg:0,n2o:1,boost:0,hit:0,spin:0,knob:{col:1,row:0},tb:0,ws:0,burn:false,broken:false,flame:0,knock:0,lastGas:0,rear:0,R:{y:0,v:0},F:{y:0,v:0},lastG:0});
 
 // ---------- الفيزياء ----------
 const roadNow=()=>ROADS[mode==='open'?save.road:mode==='story'&&mission&&!['race','timed'].includes(mission.type)?mission.i%5:0];
 const turboSize=()=>CARS[save.car].s.turbo+mods(save.car).turbo*.2;
-function breakEngine(why){car.broken=true;car.on=false;car.dmg=1;thud();grind();say(why+T(' — اكبس تصليح',' — press REPAIR'),5)}
-function knock(k){car.dmg+=k;car.knock=.4;burst(.12,220,1.3);if(car.dmg>=1)breakEngine(T('انكسر الموتور!','Engine blown!'));}
+function breakEngine(why){shake=.8;buzz([200,80,300]);car.broken=true;car.on=false;car.dmg=1;thud();grind();say(why+T(' — اضغط «إصلاح»',' — press REPAIR'),5)}
+function knock(k){car.dmg+=k;shake=.4;buzz(120);car.knock=.4;burst(.12,220,1.3);if(car.dmg>=1)breakEngine(T('تعطّل المحرك!','Engine blown!'));}
 function suspension(dt,acc){const R=roadNow(),px=car.d*24;
  for(const [w,dx,load] of [[car.R,-52,acc*.9],[car.F,52,-acc*.9]]){const gy=-R.h(px+dx);
   const a=(gy-w.y)*170-w.v*13+load*55;w.v+=a*dt;w.y+=w.v*dt;
   const t=w.y-gy;if(Math.abs(t)>11){w.y=gy+Math.sign(t)*11;if(Math.abs(w.v)>130&&car.v>18&&car.knock<=0){car.knock=.5;car.dmg=Math.min(.99,car.dmg+.03);burst(.15,120,.9)}w.v*=-.25}w.g=gy}}
+let shake=0,pops=[],near=new Set();
+const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+const pop=(t,col='#ffe37a')=>pops.push({t,col,life:1.4});
 function physics(dt){
  const v0=car.v;drivetrain(dt);const acc=clamp((car.v-v0)/dt,-12,12);
  suspension(Math.min(dt,.033),acc+(car.burn?6:0));
@@ -65,45 +68,46 @@ let nitro=1;if(car.boost>0){car.boost-=dt;nitro=1.7}
    if(e>0){const top=TOP[gg]*s.top,diff=car.rpm-car.v/top*7200;car.rpm+=(-diff*e*3+gas*1600*e)*dt;
     let a=Math.max(.35,1-Math.pow((car.rpm-4800)/5200,2))*(car.rpm<7300?gas:0)*PULL[gg]*s.power*nitro*e;
     if(diff<-300)a=Math.max(-7,diff/700)*e;
-    if(a>s.grip){a=s.grip*.72;car.ws=.3;say(T('العجلات عم تزحط!','WHEELSPIN!'),.3)}
-    car.v+=a*dt;if(e>.8&&gas>.75&&gg>=3&&car.rpm<1900&&car.knock<=0){knock(.035);say(T('الموتور عم يدق! نزّل غيار','Engine knocking! Downshift'),1)}if(car.rpm<480){car.on=false;say(T('طفى الموتور! اكبس تشغيل','Stalled! Press start'))}}}
+    if(a>s.grip){a=s.grip*.72;car.ws=.3;say(T('الإطارات تنزلق!','WHEELSPIN!'),.3)}
+    car.v+=a*dt;if(e>.8&&gas>.75&&gg>=3&&car.rpm<1900&&car.knock<=0){knock(.035);say(T('المحرك يطرق! انتقل إلى غيار أدنى','Engine knocking! Downshift'),1)}if(car.rpm<480){car.on=false;say(T('انطفأ المحرك! اضغط «تشغيل»','Stalled! Press start'))}}}
  }
  if(!car.on)car.rpm=Math.max(0,car.rpm-dt*5000);else car.rpm=Math.min(car.rpm,7500);
  car.v=Math.max(0,car.v-dt*(pedal.brake*(rainNow()?8:12)*R.grip+.12+R.drag*(car.v>1?1:0)+car.v*car.v*(.0003+R.drag*.0006)));
  // الحرارة والضرر
  car.temp+=dt*(car.on?(car.rpm>7050?9:(car.temp<85?4:-5)):-3);car.temp=clamp(car.temp,30,140);if(car.temp<100&&!car.broken)car.dmg=Math.max(0,car.dmg-dt*.02);
- if(car.temp>118){car.dmg+=dt*.07;say(T('الموتور عم يحمى! خفف الدعس','Engine overheating! Ease off'),.3);if(car.dmg>=1&&!car.broken)breakEngine(T('احترق الموتور!','Engine cooked!'))}
+ if(car.temp>118){car.dmg+=dt*.07;say(T('حرارة المحرك ترتفع! خفّف السرعة','Engine overheating! Ease off'),.3);if(car.dmg>=1&&!car.broken)breakEngine(T('احترق المحرك!','Engine cooked!'))}
  const dir=gr<0?-1:1;car.d+=car.v*dir*dt;car.spin+=car.v*dir*dt*3;car.ly+=(car.lane-car.ly)*Math.min(1,dt*7);
 }
 function setGear(n){car.gear=n;car.knob=n===0?{col:1,row:0}:n<0?{col:3,row:1}:{col:(n-1)>>1,row:n&1?-1:1}}
 const gearAt=(col,row)=>row===0?0:col===3?(row>0?-1:0):col*2+(row<0?1:2);
 function trySelect(n){
  if(n===car.gear)return true;
- if(n!==0){if(!save.auto&&car.c<.6&&pedal.clutch<.6){say(T('عم يقرقش! ادعس الدبرياج','Grinding! Press the clutch'),1.2);grind();return false}
-  if((n<0&&car.v>2)||(car.gear<0&&car.v>2)){say(T('وقّف السيارة أول','Stop first'));return false}}
- car.gear=n;click();
- if(n&&!save.auto&&car.on){const w=car.v/(TOP[Math.abs(n)]*stats().top)*7200;if(w>10200)breakEngine(T('نزّلت غيار عالسرعة وانكسر الموتور!','Money shift! Engine blown'));else if(w>7600){knock(.3);if(!car.broken)say(T('طقّ الموتور! السرعة عالية على هالغيار','Knock! Too fast for this gear'),2.5)}}
+ if(n!==0){if(!save.auto&&car.c<.6&&pedal.clutch<.6){say(T('صرير في التروس! اضغط القابض','Grinding! Press the clutch'),1.2);grind();return false}
+  if((n<0&&car.v>2)||(car.gear<0&&car.v>2)){say(T('أوقف السيارة أولًا','Stop first'));return false}}
+ const good=!save.auto&&n>1&&n===car.lastG+1&&car.rpm>5200&&car.rpm<6900;if(n)car.lastG=n;
+ car.gear=n;click();buzz(25);if(good){car.n2o=Math.min(1,car.n2o+.15);pop(T('نقلة ممتازة!','Perfect shift!'),'#2ee68a')}
+ if(n&&!save.auto&&car.on){const w=car.v/(TOP[Math.abs(n)]*stats().top)*7200;if(w>10200)breakEngine(T('خفّضت الغيار بسرعة عالية فتعطّل المحرك!','Money shift! Engine blown'));else if(w>7600){knock(.3);if(!car.broken)say(T('طرق المحرك! السرعة عالية على هذا الغيار','Knock! Too fast for this gear'),2.5)}}
  return true;
 }
 const lane=d=>{if(state==='play'&&!paused)car.lane=clamp(car.lane+d,0,3)};
 function ignition(){if(car.on){car.on=false;return}
- if(car.broken){const cost=Math.min(150,save.money);save.money-=cost;store();car.broken=false;car.dmg=0;car.temp=40;car.v=0;setGear(0);say(T('تصلّح الموتور','Engine repaired')+` -${cost}$`);return}
- if(!save.auto&&car.gear&&pedal.clutch<.6){say(T('ادعس دبرياج أو حط N','Clutch in or select N'));return}car.on=true;car.rpm=900;crank()}
+ if(car.broken){const cost=Math.min(150,save.money);save.money-=cost;store();car.broken=false;car.dmg=0;car.temp=40;car.v=0;setGear(0);say(T('تم إصلاح المحرك','Engine repaired')+` -${cost}$`);return}
+ if(!save.auto&&car.gear&&pedal.clutch<.6){say(T('اضغط القابض أو انقل إلى N','Clutch in or select N'));return}car.on=true;car.rpm=900;crank()}
 
 // ---------- أنماط اللعب ----------
 const rainNow=()=>save.weather===2||(save.weather===0&&Math.floor(clock/70)%3===2);
-function begin(m){marks=[];parts=[];mode=m;state='play';paused=false;clock=0;time=0;held={};traffic=[];foes=[];mission=null;race=null;car=newCar(m==='race');show(null)}
+function begin(m){pops=[];near=new Set();shake=0;marks=[];parts=[];mode=m;state='play';paused=false;clock=0;time=0;held={};traffic=[];foes=[];mission=null;race=null;car=newCar(m==='race');show(null)}
 function startRace(len,n,done){
  begin('race');count=3.5;race={len,done};car.lane=car.ly=3;
  const s=stats();car.on=true;foes=Array.from({length:n},(_,i)=>{const j=clamp(save.car+i,0,CARS.length-1);return{d:0,v:0,lane:2-i,j,top:41*s.top*(.9+i*.07+Math.random()*.05),acc:3.9*Math.sqrt(s.power)*(.9+i*.08),color:COLORS[(i*3+4)%8]}});
- say(save.auto?T('ادعس بنزين عالأخضر','Gas on green'):T('دبرياج، غيار 1، بنزين، وارفع الدبرياج عالأخضر','Clutch, 1st, gas, release on green'),4);
+ say(save.auto?T('اضغط الوقود عند الضوء الأخضر','Gas on green'):T('اضغط القابض، ضع الغيار 1، ثم ارفع القابض عند الأخضر','Clutch, 1st, gas, release on green'),4);
 }
-function startOpen(){begin('open');say(T('اكبس تشغيل، وبعدها دبرياج وغيار 1','Press START, then clutch and 1st'),5)}
+function startOpen(){begin('open');say(T('اضغط «تشغيل»، ثم اضغط القابض وضع الغيار 1','Press START, then clutch and 1st'),5)}
 function startMission(i){
  begin('story');const type=STORY[i][0],len=8000+i*90,stops=4,st=save.mission===i?Math.min(save.stage,stops-1):0;
  mission={i,type,len,stops,k:st,crashes:0,left:0,next:len*(st+1)/stops};car.d=len*st/stops;mission.left=(mission.next-car.d)/17+40;
  if(type==='follow')foes=[{d:car.d+30,v:0,lane:2,j:3,color:0x22242c,top:27}];
- say(T(STORY[i][1],STORY[i][3])+T(' — اكبس تشغيل',' — press START'),5);
+ say(T(STORY[i][1],STORY[i][3])+T(' — اضغط «تشغيل»',' — press START'),5);
 }
 const finish=()=>{state='menu';held={};pedal.gas=pedal.clutch=pedal.brake=0};
 function raceTick(dt){
@@ -119,23 +123,24 @@ function driveTick(dt){
  if(traffic.length<dens*2&&car.v>3&&Math.random()<dt*dens*.7){const l=Math.random()*4|0,d=car.d+130+Math.random()*100;
   if(!traffic.some(t=>t.lane===l&&Math.abs(t.d-d)<30))traffic.push({d,lane:l,v:9+l*2+Math.random()*4,j:Math.random()*CARS.length|0,color:COLORS[Math.random()*8|0]})}
  car.hit=Math.max(0,car.hit-dt);
+ for(const t of traffic)if(!near.has(t)&&!car.hit&&car.v>22&&Math.abs(t.lane-Math.round(car.ly))===1&&Math.abs(t.d-car.d)<4){near.add(t);save.money+=5;store();pop(T('تجاوز جريء +5$','Close pass +5$'))}
  for(const t of traffic){t.d+=t.v*dt;const gap=t.d-car.d;
-  if(t.lane===Math.round(car.ly)&&Math.abs(gap)<6.5&&!car.hit){car.hit=2;car.v*=.35;car.dmg=Math.min(.9,car.dmg+.15);thud();say(T('خبطة!','CRASH!'),1.2);t.d=car.d+(gap>0?9:-9);
+  if(t.lane===Math.round(car.ly)&&Math.abs(gap)<6.5&&!car.hit){car.hit=2;shake=.7;buzz(250);car.v*=.35;car.dmg=Math.min(.9,car.dmg+.15);thud();say(T('صدمة!','CRASH!'),1.2);t.d=car.d+(gap>0?9:-9);
    if(mode==='story'&&mission.type==='fragile'&&++mission.crashes>=3)return fail(T('انكسرت الحمولة','Cargo broken'))}}
  if(mode!=='story')return;const m=mission;
- if(m.type==='timed'){m.left-=dt;if(m.left<=0)return fail(T('خلص الوقت','Out of time'))}
+ if(m.type==='timed'){m.left-=dt;if(m.left<=0)return fail(T('انتهى الوقت','Out of time'))}
  if(m.type==='follow'){const f=foes[0],gap=f.d-car.d,sp=gap>90?0:gap<25?31:24+Math.sin(clock/7)*4;f.v+=(sp-f.v)*Math.min(1,dt*.8);f.d+=f.v*dt;
-  if(gap>260)return fail(T('ضيّعته','You lost him'))}
+  if(gap>260)return fail(T('فقدتَ أثره','You lost him'))}
  if(car.d>=m.next){
-  if(car.v*3.6>60){m.next+=200;say(T('مرقت بسرعة! خفف تحت 60','Too fast! Slow below 60'),3);return}
+  if(car.v*3.6>60){m.next+=200;say(T('مررت بسرعة! خفّف إلى أقل من 60','Too fast! Slow below 60'),3);return}
   save.money+=25;m.k++;
-  if(m.k>=m.stops){if(m.type==='race'){const i=m.i;startRace(900,2,w=>w?done(i):result(T('خسرت السباق','You lost the race'),()=>startMission(i),T('عيد','Retry')));return}return done(m.i)}
+  if(m.k>=m.stops){if(m.type==='race'){const i=m.i;startRace(900,2,w=>w?done(i):result(T('خسرت السباق','You lost the race'),()=>startMission(i),T('أعد','Retry')));return}return done(m.i)}
   if(m.i===save.mission){save.stage=m.k;store()}
   m.next=m.len*(m.k+1)/m.stops;m.left+=m.len/m.stops/17+15;say(T('وصلت المحطة ✓','Stop reached ✓'))}
 }
 function done(i){const first=i===save.mission,prize=first?250+i*30:60;save.money+=prize;if(first){save.mission++;save.stage=0}store();finish();
- result((i===29?T('مبروك! صرت سيد الدبرياج 🏆','You are the Clutch Master 🏆'):T('خلصت المهمة','Mission complete'))+` +${prize}$`,storyMenu)}
-function fail(why){const i=mission.i;finish();store();result(why,()=>startMission(i),T('عيد من آخر محطة','Retry from last stop'))}
+ result((i===29?T('مبروك! صرت سيد الدبرياج 🏆','You are the Clutch Master 🏆'):T('اكتملت المهمة','Mission complete'))+` +${prize}$`,storyMenu)}
+function fail(why){const i=mission.i;finish();store();result(why,()=>startMission(i),T('أعد من آخر محطة','Retry from last stop'))}
 
 // ---------- القوائم ----------
 function show(build,full){menuEl.innerHTML='';menuEl.className=full?'full':'';menuEl.style.display=build?'flex':'none';if(build){held={};pedal.gas=pedal.clutch=pedal.brake=0;build()}}
@@ -146,12 +151,13 @@ const title=t=>el('div','title',t),money=()=>el('div','card',`💰 ${save.money}
 function home(){finish();mode=null;paused=false;show(()=>{title(T('سيد الدبرياج','CLUTCH SYRIA'));money();
  let r=row();btn(T('▶ ابدأ','▶ Start'),modes,r,'gold');btn(T('🚗 السيارة','🚗 Cars'),carsMenu,r);btn(T('🔧 تعديل','🔧 Tune'),tuneMenu,r);
  r=row();btn(save.lang==='ar'?'English':'العربية',()=>{save.lang=save.lang==='ar'?'en':'ar';store();home()},r);
- btn(save.auto?T('غيار: أوتوماتيك','Gearbox: Auto'):T('غيار: عادي','Gearbox: Manual'),()=>{save.auto=!save.auto;store();home()},r);
+ btn(save.auto?T('غيار: أوتوماتيك','Gearbox: Auto'):T('غيار: يدوي','Gearbox: Manual'),()=>{save.auto=!save.auto;store();home()},r);
+ btn(save.hd===1?'1080p':'2K',()=>{save.hd=save.hd===1?2:1;store();resize();home()},r);
  btn(save.sound?'🔊':'🔇',()=>{save.sound=!save.sound;store();home()},r)})}
 function modes(){show(()=>{title(T('اختار اللعب','Choose mode'));const r=row();
  btn(T('🏁 سباق','🏁 Race'),raceMenu,r,'gold');btn(T('🛣️ طريق مفتوح','🛣️ Free drive'),openMenu,r);btn(T('📖 القصة','📖 Story'),storyMenu,r);btn(T('رجوع','Back'),home,row())})}
 function openMenu(){show(()=>{title(T('طريق مفتوح','Free drive'));let r=row();ROADS.forEach((k,i)=>btn(T(k.ar,k.en),()=>{save.road=i;store();openMenu()},r,save.road===i?'gold':''));r=row();
- [['زحمة خفيفة','Low traffic'],['عادية','Normal'],['كثيفة','Dense']].forEach((t,i)=>btn(T(...t),()=>{save.traffic=i;store();openMenu()},r,save.traffic===i?'gold':''));
+ [['ازدحام خفيف','Low traffic'],['عادية','Normal'],['كثيفة','Dense']].forEach((t,i)=>btn(T(...t),()=>{save.traffic=i;store();openMenu()},r,save.traffic===i?'gold':''));
  r=row();[['طقس متغير','Auto weather'],['صحو','Dry'],['مطر','Rain']].forEach((t,i)=>btn(T(...t),()=>{save.weather=i;store();openMenu()},r,save.weather===i?'gold':''));
  r=row();btn(T('▶ انطلق','▶ Go'),startOpen,r,'gold');btn(T('رجوع','Back'),modes,r)})}
 function raceMenu(){show(()=>{title(T('السباق','Race'));money();const r=row();
@@ -162,20 +168,20 @@ function result(text,next,label){show(()=>{el('div','card',text);const r=row();b
 function carsMenu(note){mode='garage';show(()=>{const c=CARS[save.car];title(T(c.ar,c.en));money();
  el('div','card',typeof note==='string'?note:`${T('القوة','Power')} ${Math.round(c.power*100)} · ${c.s.cyl} ${T('أسطوانات','cyl')}`);
  const r=row();r.className='row scroll';CARS.forEach((k,i)=>{const own=save.owned.includes(i);btn(T(k.ar,k.en)+(own?'':` ${k.price}$`),()=>{
-   if(!own){if(save.money<k.price)return carsMenu(T('مصاريك ما بتكفي','Not enough money'));save.money-=k.price;save.owned.push(i)}
+   if(!own){if(save.money<k.price)return carsMenu(T('رصيدك غير كافٍ','Not enough money'));save.money-=k.price;save.owned.push(i)}
    save.car=i;store();rev();carsMenu()},r,i===save.car?'gold':'')});
  btn(T('رجوع','Back'),home,row())})}
 function tuneMenu(){mode='garage';show(()=>{const m=mods(save.car);money();let r=row();
- for(const [k,a,e] of [['engine','الموتور','Engine'],['tyres','الدواليب','Tyres'],['turbo','تيربو','Turbo']]){const cost=200*(m[k]+1),max=m[k]>=5;
+ for(const [k,a,e] of [['engine','المحرك','Engine'],['tyres','الإطارات','Tyres'],['turbo','تيربو','Turbo']]){const cost=200*(m[k]+1),max=m[k]>=5;
   btn(`${T(a,e)} ${m[k]}/5${max?'':' · '+cost+'$'}`,()=>{save.money-=cost;m[k]++;store();tuneMenu()},r,'',max||save.money<cost)}
  r=row();for(const c of COLORS){const b=el('button','sw','',r);b.style.background=hx(c);b.onclick=()=>{m.color=c;store()}}
- r=row();btn(T('لون الجنط','Rims'),()=>{m.rim=RIMS[(RIMS.indexOf(m.rim)+1)%4];store()},r);btn(T('سبويلر','Spoiler'),()=>{m.spoiler=!m.spoiler;store()},r);btn(T('رجوع','Back'),home,r,'gold')})}
+ r=row();btn(T('لون العجلات','Rims'),()=>{m.rim=RIMS[(RIMS.indexOf(m.rim)+1)%4];store()},r);btn(T('سبويلر','Spoiler'),()=>{m.spoiler=!m.spoiler;store()},r);btn(T('رجوع','Back'),home,r,'gold')})}
 function storyMenu(){finish();mode=null;show(()=>{const i=Math.min(save.mission,29);el('div','title',T('طريق الكراج','The Garage Road')).style.position='static';
  el('div','card',`${i+1}. ${T(STORY[i][1],STORY[i][3])} — ${T(STORY[i][2],STORY[i][4])}`);
- el('div','card',T(...{go:['رحلة بين المحطات (خفف تحت 60 بكل محطة)','Road trip (slow below 60 at stops)'],timed:['ضد الوقت','Timed'],fragile:['حمولة حساسة (3 خبطات بتخسر)','Fragile (3 crashes fail)'],follow:['ملاحقة','Follow'],race:['رحلة وبعدها سباق','Trip then race']}[STORY[i][0]]));
+ el('div','card',T(...{go:['رحلة بين المحطات (خفّف إلى أقل من 60 عند كل محطة)','Road trip (slow below 60 at stops)'],timed:['ضد الوقت','Timed'],fragile:['حمولة حساسة (ثلاث صدمات تُخسرك)','Fragile (3 crashes fail)'],follow:['ملاحقة','Follow'],race:['رحلة وبعدها سباق','Trip then race']}[STORY[i][0]]));
  const gd=el('div','grid','');gd.dir='ltr';STORY.forEach((_,k)=>btn(k<save.mission?'✓':k+1,()=>startMission(k),gd,k===i?'gold':'',k>save.mission));
  const r=row();btn(T('▶ العب المهمة','▶ Play mission'),()=>startMission(i),r,'gold');btn(T('رجوع','Back'),modes,r)},true)}
-function pauseMenu(){paused=true;show(()=>{title(T('استراحة','Paused'));const r=row();btn(T('كمّل','Resume'),()=>{paused=false;show(null)},r,'gold');btn(T('خروج','Quit'),home,r)},true)}
+function pauseMenu(){paused=true;show(()=>{title(T('استراحة','Paused'));const r=row();btn(T('متابعة','Resume'),()=>{paused=false;show(null)},r,'gold');btn(T('خروج','Quit'),home,r)},true)}
 
 // ---------- التخطيط واللمس ----------
 function layout(){const b=H-12,top=H-222,cx=W/2;
@@ -210,7 +216,7 @@ addEventListener('keydown',e=>{if(!car)return;if(keys[e.key])pedal[keys[e.key]]=
 addEventListener('keyup',e=>{if(keys[e.key])pedal[keys[e.key]]=0});
 function resize(){const w=innerWidth,h=innerHeight;rot=h>w;const sw=rot?h:w,sh=rot?w:h;
  K=Math.min(sh/540,sw/1100);W=sw/K;H=sh/K;stage.style.width=sw+'px';stage.style.height=sh+'px';stage.style.transform=rot?`translateX(${w}px) rotate(90deg)`:'none';
- const d=Math.min(2,devicePixelRatio||1);cv.width=sw*d;cv.height=sh*d;g.setTransform(d*K,0,0,d*K,0,0)}
+ const d=Math.min(4,Math.max(devicePixelRatio||1,(save.hd===1?1920:2560)/sw));cv.width=sw*d;cv.height=sh*d;g.setTransform(d*K,0,0,d*K,0,0)}
 addEventListener('resize',resize);
 function goFull(){const d=document.documentElement;if(document.fullscreenElement||!d.requestFullscreen||!matchMedia('(pointer:coarse)').matches)return;
  d.requestFullscreen().then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{})}
@@ -248,8 +254,8 @@ function pedalDraw(r,v,col,name){box(r,'#0d111d');const h=46,y=r[1]+10+v*(r[3]-h
  text(name,r[0]+r[2]/2,r[1]+r[3]+12,13)}
 function dashboard(){const L=layout(),cx=W/2;g.fillStyle='#0b0e17';g.fillRect(0,L.top,W,H-L.top);g.fillStyle='#2a3247';g.fillRect(0,L.top,W,2);
  for(const [r,t] of [[L.lUp,'▲'],[L.rUp,'▲'],[L.lDn,'▼'],[L.rDn,'▼']]){box(r,'#3d86a8','#8fd3ee');text(t,r[0]+46,r[1]+60,28)}
- if(!save.auto)pedalDraw(L.clutch,car.c,'#4aa8d8',T('دبرياج','CLUTCH'));
- pedalDraw(L.brake,pedal.brake,'#e2564b',T('فرام','BRAKE'));pedalDraw(L.gas,pedal.gas,'#4fc47a',T('بنزين','GAS'));
+ if(!save.auto)pedalDraw(L.clutch,car.c,'#4aa8d8',T('القابض','CLUTCH'));
+ pedalDraw(L.brake,pedal.brake,'#e2564b',T('المكابح','BRAKE'));pedalDraw(L.gas,pedal.gas,'#4fc47a',T('وقود','GAS'));
  // محرك مقطوع
  const c=CARS[save.car].s,ex=256,ey=L.top+10,ew=150;box([ex,ey,ew,138],'#141a2a');text(`${c.cyl} CYL`,ex+ew/2,ey+14,10,'#8a93a8');
  const step=(ew-14)/c.cyl,phase=car.spin*.2+clock*(car.rpm/400);
@@ -259,7 +265,7 @@ function dashboard(){const L=layout(),cx=W/2;g.fillStyle='#0b0e17';g.fillRect(0,
  box(L.nitro,car.boost>0?'#ff8a2a':car.n2o>=1?'#2f86d8':'#1b2c48','#8fd3ee');if(car.n2o<1&&car.boost<=0){g.fillStyle='#2f86d866';g.fillRect(L.nitro[0]+4,L.nitro[1]+4,142*car.n2o,28)}text('N₂O',L.nitro[0]+75,L.nitro[1]+24,15);
  const dx=(416+W-562)/2,span=W-562-416,R=Math.min(62,span/2-4);
  dial(dx,L.top+R+10,R,car.rpm/8000,'RPM ×1000',Math.round(car.rpm));
- const sm=Math.min(24,span/7);dial(dx-sm*2.5,H-42,sm,(car.temp-30)/110,T('مي','WATER'),Math.round(car.temp)+'°');const tz=turboSize(),bar=car.tb*(.6+tz*.6);dial(dx,H-42,sm,bar/1.8,tz?'TURBO bar':T('بلا تيربو','NO TURBO'),tz?bar.toFixed(2):'—');dial(dx+sm*2.5,H-42,sm,car.dmg,T('ضرر','DMG'),Math.round(car.dmg*100)+'%');
+ const sm=Math.min(24,span/7);dial(dx-sm*2.5,H-42,sm,(car.temp-30)/110,T('الماء','WATER'),Math.round(car.temp)+'°');const tz=turboSize(),bar=car.tb*(.6+tz*.6);dial(dx,H-42,sm,bar/1.8,tz?'TURBO bar':T('دون تيربو','NO TURBO'),tz?bar.toFixed(2):'—');dial(dx+sm*2.5,H-42,sm,car.dmg,T('ضرر','DMG'),Math.round(car.dmg*100)+'%');
  // غيار H
  const s=L.shift,{xs,ys}=gates(s);box(s,'#111726');g.strokeStyle='#2c354d';g.lineWidth=10;g.lineCap='round';g.beginPath();g.moveTo(xs[0],ys[1]);g.lineTo(xs[3],ys[1]);
  for(let i=0;i<4;i++){g.moveTo(xs[i],i<3?ys[0]:ys[1]);g.lineTo(xs[i],ys[2])}g.stroke();g.lineCap='butt';
@@ -305,9 +311,9 @@ function hud(){const L=layout();g.fillStyle='#0b0e17e6';g.fillRect(0,0,W,48);
  let info='';if(mode==='race')info=`${T('باقي','Left')} ${Math.max(0,race.len-car.d)|0} m · ${time.toFixed(1)}s`;else if(mode==='open')info=`${Math.max(0,car.d)/1000<10?(car.d/1000).toFixed(2):car.d/1000|0} km`;
  else{const m=mission;info=`${T('مهمة','Mission')} ${m.i+1} · ${T('محطة','Stop')} ${m.k+1}/${m.stops} · ${Math.max(0,m.next-car.d)|0} m`;if(m.type==='timed')info+=` · ⏱ ${m.left|0}`;if(m.type==='fragile')info+=` · 📦 ${3-m.crashes}`;if(m.type==='follow')info+=` · 🚘 ${Math.max(0,foes[0].d-car.d)|0} m`}
  g.direction=mode==='open'?'ltr':g.direction;text(info,W/2,30,17);box(L.pause);text('❚❚',L.pause[0]+23,33,15);
- box(L.ign,'#141a2ad9',car.on?'#3ad0b8':'#e8483f');text(car.broken?T('تصليح','REPAIR'):car.on?T('إطفاء','STOP'):T('تشغيل','START'),66,95,17,car.on?'#3ad0b8':'#ff6a5f');
+ box(L.ign,'#141a2ad9',car.on?'#3ad0b8':'#e8483f');text(car.broken?T('إصلاح','REPAIR'):car.on?T('إطفاء','STOP'):T('تشغيل','START'),66,95,17,car.on?'#3ad0b8':'#ff6a5f');
  speedo(W-82,128,70);
- box(L.horn);text(T('📯 زمور','📯 HORN'),64,L.horn[1]+28);box(L.flash);text(T('🔦 ضو عالي','🔦 FLASH'),174,L.flash[1]+28,13);
+ box(L.horn);text(T('📯 المنبّه','📯 HORN'),64,L.horn[1]+28);box(L.flash);text(T('🔦 ضوء عالٍ','🔦 FLASH'),174,L.flash[1]+28,13);
  if(mode==='race'){g.fillStyle='#fff5';g.fillRect(W*.25,58,W*.5,4);for(const [d,c] of [...foes.map(f=>[f.d,'#4aa8ff']),[car.d,'#ff4d4d']]){g.fillStyle=c;g.beginPath();g.arc(W*.25+W*.5*clamp(d/race.len,0,1),60,7,0,7);g.fill()}
   if(count>-.8)text(count>0?Math.ceil(count):T('انطلق!','GO!'),W/2,130,54,count>0?'#ffc24b':'#2ee68a')}
  if(msgT>0){g.font='bold 18px system-ui';const w=g.measureText(msg).width+30;rr(g,W/2-w/2,145,w,34,10,'#0b0e17d9','#ffc24b');text(msg,W/2,168,18,'#ffe37a')}}
@@ -320,7 +326,9 @@ let last=0;
 function loop(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;clock+=dt;
  if(state==='play'&&!paused){msgT-=dt;mode==='race'?raceTick(dt):driveTick(dt)}
  g.direction=save.lang==='ar'?'rtl':'ltr';g.clearRect(0,0,W,H);
- if(state==='play'){world();dashboard();hud()}else menuScene();
+ if(state==='play'){g.save();if(shake>0&&!paused){shake-=dt;g.translate((Math.random()-.5)*shake*14,(Math.random()-.5)*shake*14)}world();dashboard();hud();g.restore();
+  if(car.on&&car.rpm>6300&&car.gear>0&&car.gear<6&&!save.auto)text(T('انقل الغيار ▲','SHIFT ▲'),W/2,H-240,22,Math.floor(clock*6)%2?'#ff5238':'#ffc24b');
+  pops=pops.filter(p=>(p.life-=dt)>0);pops.forEach((p,i)=>{g.globalAlpha=Math.min(1,p.life);text(p.t,W*.3,H*.3-(1.4-p.life)*40-i*24,22,p.col);g.globalAlpha=1})}else menuScene();
  sound(dt);requestAnimationFrame(loop)}
 resize();home();requestAnimationFrame(loop);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
