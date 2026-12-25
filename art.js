@@ -3,74 +3,25 @@ const hx=c=>'#'+c.toString(16).padStart(6,'0');
 const shade=(c,k)=>'rgb('+[16,8,0].map(s=>Math.max(0,Math.min(255,((c>>s)&255)*k))|0).join()+')';
 const rr=(g,x,y,w,h,r,fill,stroke,lw=2)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw;g.stroke()}};
 const hash=n=>{const s=Math.sin(n*127.1)*43758.5453;return s-Math.floor(s)};
-// wr,wf مكان الدواليب · r نصف القطر · sill أسفل الهيكل · deck ارتفاع الخلف · t قاعدة الزجاج الخلفي · a,b طرفا السقف · roof · cowl قاعدة الأمامي · belt · nose · soft استدارة · spokes
-const SPEC={
- sedan:{wr:48,wf:172,r:19,sill:-20,deck:-52,t:58,a:84,b:128,roof:-84,cowl:164,belt:-56,nose:-44,soft:10,sp:5},
- hatch:{wr:50,wf:170,r:19,sill:-20,deck:-54,t:18,a:40,b:118,roof:-87,cowl:158,belt:-56,nose:-42,soft:12,sp:6},
- pickup:{wr:46,wf:174,r:23,sill:-28,deck:-62,t:88,a:96,b:138,roof:-100,cowl:164,belt:-66,nose:-56,soft:6,sp:6,bed:1},
- coupe:{wr:48,wf:174,r:20,sill:-17,deck:-50,t:30,a:80,b:118,roof:-77,cowl:160,belt:-51,nose:-34,soft:20,sp:5},
- super:{wr:48,wf:176,r:20,sill:-15,deck:-55,t:40,a:100,b:126,roof:-68,cowl:166,belt:-48,nose:-24,soft:8,sp:5},
- classic:{wr:50,wf:170,r:19,sill:-21,deck:-53,t:62,a:74,b:130,roof:-87,cowl:148,belt:-55,nose:-52,soft:3,sp:0},
- cross:{wr:50,wf:170,r:22,sill:-25,deck:-62,t:14,a:34,b:122,roof:-97,cowl:160,belt:-64,nose:-50,soft:14,sp:5},
- luxury:{wr:46,wf:176,r:21,sill:-18,deck:-55,t:46,a:80,b:128,roof:-84,cowl:160,belt:-57,nose:-45,soft:18,sp:10},
- muscle:{wr:46,wf:172,r:22,sill:-19,deck:-57,t:44,a:72,b:110,roof:-78,cowl:136,belt:-55,nose:-48,soft:4,sp:5},
- offroad:{wr:46,wf:174,r:25,sill:-32,deck:-70,t:10,a:16,b:136,roof:-113,cowl:154,belt:-74,nose:-64,soft:3,sp:6,rack:1},
- van:{wr:46,wf:178,r:19,sill:-21,deck:-68,t:5,a:12,b:164,roof:-116,cowl:200,belt:-68,nose:-46,soft:12,sp:6},
- mini:{wr:60,wf:162,r:18,sill:-20,deck:-52,t:40,a:58,b:120,roof:-90,cowl:150,belt:-56,nose:-40,soft:20,sp:4},
- roadster:{wr:48,wf:172,r:20,sill:-17,deck:-50,t:66,a:96,b:104,roof:-66,cowl:140,belt:-48,nose:-36,soft:16,sp:10,open:1},
- suv:{wr:46,wf:176,r:24,sill:-27,deck:-68,t:8,a:20,b:128,roof:-108,cowl:162,belt:-70,nose:-58,soft:10,sp:7,rack:1},
- limo:{wr:38,wf:186,r:19,sill:-18,deck:-52,t:36,a:56,b:158,roof:-82,cowl:180,belt:-55,nose:-44,soft:12,sp:10}};
-function bodyPath(S){const p=new Path2D(),arch=S.r+5,s=S.soft;
- p.moveTo(6,S.sill);p.lineTo(3,S.deck+14);p.quadraticCurveTo(4,S.deck,16,S.deck-1);
- if(S.bed){p.lineTo(S.t,S.deck);p.lineTo(S.a-4,S.roof+8)}else{p.lineTo(S.t,S.belt-1);p.quadraticCurveTo(S.a-s,S.roof+s*.4,S.a,S.roof)}
- p.quadraticCurveTo((S.a+S.b)/2,S.roof-4,S.b,S.roof);p.quadraticCurveTo(S.b+s,S.roof+2,S.cowl,S.belt);
- p.quadraticCurveTo(208,S.nose-7,215,S.nose+2);p.quadraticCurveTo(220,S.nose+12,216,S.sill);
- for(const wx of [S.wf,S.wr]){p.lineTo(wx+arch,S.sill);p.arc(wx,-S.r,arch,Math.asin(Math.max(-1,Math.min(1,(S.sill+S.r)/arch))),Math.PI-Math.asin(Math.max(-1,Math.min(1,(S.sill+S.r)/arch))),true)}
- p.closePath();return p}
-function wheel(g,x,y,r,rim,spin,sp,blur){
+// المركبات صور بكسل من حزمة MadMedicSoft
+const CS=1.7,IMG=CARS.map(c=>{const i=new Image();i.src='cars/'+c.f+'.png';return i});
+const painted={};
+function sprite(i,hue){const im=IMG[i];if(!hue||!im.complete||!im.width)return im;const key=i+':'+hue;
+ if(!painted[key]){const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const q=c.getContext('2d');q.filter=`hue-rotate(${hue}deg)`;q.drawImage(im,0,0);painted[key]=c}return painted[key]}
+// (x,y) منتصف السيارة على الأرض، k حجم البكسل
+function drawCar(g,x,y,k,i,o={}){
+ const C=CARS[i],w=C.w,h=C.h,x0=C.x[0],x1=C.x[C.x.length-1],dR=o.dyR||0,dF=o.dyF||0;
+ if(!IMG[i].complete||!IMG[i].width)return;
  g.save();g.translate(x,y);
- g.fillStyle='#0c0d10';g.beginPath();g.arc(0,0,r,0,7);g.fill();
- g.save();g.rotate(spin);g.strokeStyle='#2b2d33';g.lineWidth=2;for(let i=0;i<24;i++){g.rotate(.2618);g.beginPath();g.moveTo(r*.89,0);g.lineTo(r,0);g.stroke()}g.restore();
- g.strokeStyle='#34363d';g.lineWidth=1;g.beginPath();g.arc(0,0,r*.8,0,7);g.stroke();
- const k=g.createRadialGradient(-r*.2,-r*.2,1,0,0,r*.68);k.addColorStop(0,'#cfd3da');k.addColorStop(1,'#4a4f58');g.fillStyle=k;g.beginPath();g.arc(0,0,r*.66,0,7);g.fill();
- g.fillStyle='#17181d';g.beginPath();g.arc(0,0,r*.57,0,7);g.fill();g.fillStyle='#777d86';g.beginPath();g.arc(0,0,r*.45,0,7);g.fill();g.fillStyle='#d8362f';g.beginPath();g.arc(0,0,r*.5,-1,.1);g.arc(0,0,r*.34,.1,-1,true);g.fill();
- g.rotate(spin);g.strokeStyle=hx(rim);g.fillStyle=hx(rim);
- if(blur){g.globalAlpha=.55;g.beginPath();g.arc(0,0,r*.58,0,7);g.fill();g.globalAlpha=1}
- if(!sp){g.beginPath();g.arc(0,0,r*.42,0,7);g.fill();g.fillStyle='#333';for(let i=0;i<8;i++){g.rotate(.785);g.beginPath();g.arc(r*.3,0,r*.045,0,7);g.fill()}}
- else{g.lineWidth=sp>6?r*.07:r*.14;g.lineCap='round';for(let i=0;i<sp;i++){g.rotate(6.283/sp);g.beginPath();g.moveTo(r*.1,0);g.lineTo(r*.56,0);g.stroke()}}
- g.lineWidth=r*.09;g.beginPath();g.arc(0,0,r*.61,0,7);g.stroke();g.fillStyle='#e8ebf0';g.beginPath();g.arc(0,0,r*.15,0,7);g.fill();g.restore()}
-// o: {spin,rear,dyR,dyF,lights,brake,blur}
-function drawCar(g,x,y,len,type,color,rim,spoiler,o={}){
- const S=SPEC[type],k=len/220,dyR=o.dyR||0,dyF=o.dyF||0,wyR=o.wR||0,wyF=o.wF||0;
- g.save();g.translate(x,y);g.scale(k,k);g.translate(-110,0);
- g.fillStyle='#0008';g.beginPath();g.ellipse(110,(wyR+wyF)/2/k+1,118,6,Math.atan2((wyF-wyR)/k,S.wf-S.wr),0,7);g.fill();
- if(o.lights){const b=g.createLinearGradient(214,0,470,0);b.addColorStop(0,'#fff3c477');b.addColorStop(1,'#fff3c400');g.fillStyle=b;g.beginPath();g.moveTo(213,S.nose+2);g.lineTo(470,S.nose-34);g.lineTo(470,8);g.lineTo(213,S.nose+12);g.fill()}
- g.fillStyle='#08090c';for(const wx of [S.wr,S.wf]){g.beginPath();g.arc(wx,-S.r+(wx===S.wr?dyR:dyF)/k*.5,S.r+5,0,7);g.fill()}
- wheel(g,S.wr,-S.r+wyR/k,S.r,rim,o.rear??o.spin??0,S.sp,o.blur);wheel(g,S.wf,-S.r+wyF/k,S.r,rim,o.spin||0,S.sp,o.blur);
- g.translate(S.wr,(dyR)/k);g.rotate(Math.atan2((dyF-dyR)/k,S.wf-S.wr));g.translate(-S.wr,0);
- const p=bodyPath(S),gr=g.createLinearGradient(0,S.roof,0,S.sill);
- gr.addColorStop(0,shade(color,1.5));gr.addColorStop(.38,hx(color));gr.addColorStop(.52,shade(color,1.18));gr.addColorStop(.6,shade(color,.85));gr.addColorStop(1,shade(color,.38));
- g.fillStyle=gr;g.fill(p);g.strokeStyle='#000a';g.lineWidth=1.6;g.stroke(p);
- // الزجاج
- const top=S.roof+6,bl=S.belt-3,wl=S.bed?S.a+4:S.t+(S.a-S.t)*.3+4,wr=S.cowl-6,mid=(S.a+S.b)/2+4;
- if(!S.open){const gg=g.createLinearGradient(wl,top,wr,bl);gg.addColorStop(0,'#1b2a42');gg.addColorStop(.45,'#7fa6cc');gg.addColorStop(.55,'#2a4366');gg.addColorStop(1,'#122036');
-  g.fillStyle=gg;g.beginPath();g.moveTo(wl,bl);g.quadraticCurveTo(S.a-6,top+2,S.a+2,top);g.lineTo(S.b-2,top);g.quadraticCurveTo(S.b+8,top+2,wr,bl);g.closePath();g.fill();g.strokeStyle='#0c0d10';g.lineWidth=2.5;g.stroke();
-  g.fillStyle='#0c0d10';g.fillRect(mid-3,top,6,bl-top);if(type==='limo'||type==='van'||type==='suv')g.fillRect(mid-38,top,5,bl-top)}
- else{g.strokeStyle='#c9ced8';g.lineWidth=3;g.beginPath();g.moveTo(S.cowl-4,S.belt);g.lineTo(S.b,S.roof);g.stroke();rr(g,S.t+10,S.belt-18,18,20,8,'#2a2026')}
- // خطوط الأبواب والتفاصيل
- g.strokeStyle='#0007';g.lineWidth=1.2;g.beginPath();g.moveTo(mid,bl+3);g.lineTo(mid,S.sill-4);g.moveTo(wr-2,bl+4);g.quadraticCurveTo(wr+6,S.sill-20,wr-6,S.sill-4);g.moveTo(wl+6,bl+4);g.lineTo(wl+16,S.sill-4);g.lineTo(wr-6,S.sill-4);g.stroke();
- for(const hx_ of [mid-20,wr-22])rr(g,hx_,S.belt+7,11,3.5,1.5,'#e6e9ee','#0008',.8);
- g.strokeStyle='#ffffff66';g.lineWidth=1.4;g.beginPath();g.moveTo(14,S.belt+4);g.quadraticCurveTo(110,S.belt-1,208,S.nose+3);g.stroke();
- rr(g,wr-6,S.belt-9,13,9,4,shade(color,.75),'#000',1);
- rr(g,S.wr+S.r+8,S.sill-5,S.wf-S.wr-2*S.r-16,6,2,'#15171d');
- rr(g,206,S.nose+3,11,7,3,o.lights?'#fffbe0':'#cfd6df','#333',1);rr(g,212,S.sill-12,7,9,2,'#15171d');rr(g,209,S.nose+13,5,4,1,'#ffa62b');
- rr(g,3,S.deck+6,8,11,2,o.brake?'#ff2a2a':'#8f1515','#300',1);if(o.brake){g.fillStyle='#ff303044';g.beginPath();g.arc(5,S.deck+11,18,0,7);g.fill()}
- rr(g,0,S.sill-11,9,9,2,'#1a1c22');rr(g,-4,S.sill-5,13,5,2,'#aab0b9');
- if(type==='muscle'){g.fillStyle='#fff9';g.fillRect(150,S.belt+1,56,3);rr(g,150,S.belt-7,24,7,3,'#15171d')}
- if(type==='limo'){g.fillStyle='#d9a93a';g.fillRect(12,S.belt+12,190,2)}
- if(S.rack){g.fillStyle='#22252b';g.fillRect(S.a+6,S.roof-8,S.b-S.a-12,3);for(let i=S.a+10;i<S.b;i+=22)g.fillRect(i,S.roof-7,3,6)}
- if(type==='offroad')wheel(g,-5,S.belt+14,15,rim,0,6);
- if(spoiler){g.fillStyle='#15171d';g.fillRect(14,S.deck-13,4,13);rr(g,1,S.deck-18,36,6,3,shade(color,.8),'#000',1)}
+ g.fillStyle='#0008';g.beginPath();g.ellipse(0,((o.wR||0)+(o.wF||0))/2+1,w*k*.52,6,0,0,7);g.fill();
+ if(o.lights){const bx=w*k/2-4,by=-14*k,b=g.createLinearGradient(bx,0,bx+250,0);b.addColorStop(0,'#fff3c477');b.addColorStop(1,'#fff3c400');g.fillStyle=b;g.beginPath();g.moveTo(bx,by-4);g.lineTo(bx+250,by-34);g.lineTo(bx+250,12);g.lineTo(bx,by+6);g.fill()}
+ g.scale(k,k);g.translate(x0-w/2,dR/k);g.rotate(Math.atan2((dF-dR)/k,x1-x0));g.translate(-x0,-h);
+ g.imageSmoothingEnabled=false;g.drawImage(sprite(i,o.hue),0,0);
+ C.x.forEach((wx,n)=>{g.save();g.translate(wx,h-C.wr);g.rotate((n?o.spin:o.rear??o.spin)||0);g.strokeStyle=hx(o.rim??0xd5d9e0);g.lineWidth=1.1;
+  if(o.blur){g.globalAlpha=.6;g.beginPath();g.arc(0,0,C.wr*.42,0,7);g.stroke()}
+  else for(let s=0;s<5;s++){g.rotate(1.2566);g.beginPath();g.moveTo(0,1);g.lineTo(0,C.wr*.5);g.stroke()}
+  g.restore()});
+ if(o.brake){g.fillStyle='#ff303066';g.beginPath();g.arc(2,h-15,6,0,7);g.fill();g.fillStyle='#ff2a2a';g.fillRect(1,h-17,2,4)}
  g.restore()}
 
 // ---------- الطرق: إسفلت، طين، صخر، رمل، بر ----------
