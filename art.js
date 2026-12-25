@@ -69,6 +69,15 @@ function road(g,W,ry,rh,px,R,carX){
  layer(px,11,W,(x,i)=>{for(let k=0;k<2;k++){const h=hash(i*3+k);g.fillStyle=h<.5?'#0000002e':'#ffffff1c';const sz=R===ROADS[0]?2:R===ROADS[2]?3+h*5:2+h*3;g.fillRect(x+h*9,y(x)+8+hash(i+k*51)*(rh-14),sz,sz*.6)}});
  if(R!==ROADS[0]){g.strokeStyle='#00000030';g.lineWidth=9;for(const f of [.55,.82]){g.beginPath();for(let x=0;x<=W+12;x+=16)g.lineTo(x,y(x)+rh*f);g.stroke()}}
  g.fillStyle='#151922';g.fillRect(0,ry+rh+24,W,60)}
-// مطبّات متكررة على كل الطرق
-const bumpAt=x=>{const u=((x%2600)+2600)%2600;return u<90?Math.sin(u/90*Math.PI)*13:0};
+// مطبّات متباعدة على كل الطرق (ليست في السباق)
+const BUMP_GAP=6500,BUMP_W=130,BUMP_H=15;
+const bumpPos=x=>(((x+3500)%BUMP_GAP)+BUMP_GAP)%BUMP_GAP;
+const bumpAt=x=>{if(mode==='race')return 0;const u=bumpPos(x);return u<BUMP_W?Math.sin(u/BUMP_W*Math.PI)*BUMP_H:0};
 ROADS.forEach(R=>{const base=R.h;R.h=x=>base(x)+bumpAt(x)+Math.sin(x/23)*.7});
+function drawBumps(g,W,ry,rh,px,R,carX){
+ if(mode==='race')return;const y=x=>ry-R.h(px+x-carX),left=px-carX;
+ for(let n=Math.floor((left+3500)/BUMP_GAP)-1;n<=Math.floor((left+W+4200)/BUMP_GAP);n++){const x=n*BUMP_GAP-3500-left;
+  for(let k=0;k<10;k++){const a=x+k*13,b=a+13;g.fillStyle=k%2?'#14161c':'#ffcc1f';g.beginPath();g.moveTo(a,y(a));g.lineTo(b,y(b));g.lineTo(b,y(b)+rh);g.lineTo(a,y(a)+rh);g.fill()}
+  g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();for(let k=0;k<=BUMP_W;k+=10)g.lineTo(x+k,y(x+k));g.stroke();
+  const sx=x-520,sy=y(sx);g.fillStyle='#9aa1ad';g.fillRect(sx-3,sy-58,6,58);g.fillStyle='#ffcc1f';g.strokeStyle='#d8362f';g.lineWidth=5;g.beginPath();g.moveTo(sx,sy-102);g.lineTo(sx+30,sy-52);g.lineTo(sx-30,sy-52);g.closePath();g.fill();g.stroke();
+  g.strokeStyle='#111';g.lineWidth=4;g.beginPath();g.moveTo(sx-14,sy-62);g.quadraticCurveTo(sx,sy-86,sx+14,sy-62);g.stroke()}}

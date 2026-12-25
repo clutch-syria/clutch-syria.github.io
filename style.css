@@ -34,3 +34,20 @@ canvas{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none}
 .top .badge{right:-.4em;top:0;background:#e8483f}
 .teal{--c:#4fd8cf}.blue{--c:#4fa8e0}.pink{--c:#d666e0}.orange{--c:#ff8c3a}.gold.tile{--c:#f0c050;background:linear-gradient(#1b2036ee,#0d101eee)}.violet{--c:#a98bff}.gift{--c:#4fdc80}.gear{--c:#8a93a8}
 .card.soon{font-size:30px;padding:26px 60px;border:2px solid #ff8c3a;box-shadow:0 0 20px #ff8c3a66}
+
+#menu.garage,#menu.tune{display:block!important;overflow:auto;font-size:inherit;touch-action:pan-x pan-y}
+#menu.garage{background:#070b1aee;padding:0 10px 14px}
+.head{display:flex;gap:.6em;align-items:center;justify-content:space-between;padding:8px 0}
+.garage .head{position:sticky;top:0;background:#070b1a;z-index:2}
+.cars{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.car{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;border-radius:14px;border:2px solid #38425a;background:linear-gradient(#1d2440,#0e1222);color:#fff}
+.car canvas{position:static;width:100%;height:auto}
+.car .nm{font-weight:900;font-size:.9em}.car .info{font-size:.65em;color:#9aa6c0}
+.car .price{font-size:.8em;font-weight:800;color:#ffc24b;margin-top:2px}
+.car.on{border-color:#2ee68a;box-shadow:0 0 12px #2ee68a66}.car.locked canvas{filter:brightness(.8)}
+#menu.tune{padding:0}
+.tune .panel{position:absolute;top:0;bottom:0;right:0;width:50%;overflow:auto;background:#080c1ce8;border-left:2px solid #49c6d655;padding:0 10px 10px;display:flex;flex-direction:column;gap:7px}
+.tune .row{flex-shrink:0}.tune .btn{min-width:0;padding:7px 12px;font-size:.85em}
+.opt{background:#141a2e;border:1px solid #38425a;border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;flex-shrink:0}
+.opt .t{display:flex;justify-content:space-between;font-weight:800}.opt .t b{color:#ffc24b}
+.meter{height:8px;border-radius:6px;background:#2c354d;overflow:hidden}.meter i{display:block;height:100%;background:linear-gradient(90deg,#3ae0ff,#2ee68a);font-size:0}
