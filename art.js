@@ -5,6 +5,59 @@ const rr=(g,x,y,w,h,r,fill,stroke,lw=2)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(
 const hash=n=>{const s=Math.sin(n*127.1)*43758.5453;return s-Math.floor(s)};
 // المركبات صور بكسل من حزمة MadMedicSoft
 const CS=1.9,IMG=CARS.map(c=>{const i=new Image();i.src='cars/'+c.f+'.png';return i});
+const SPEC={
+ sedan:{wr:48,wf:172,r:19,sill:-20,deck:-52,t:58,a:84,b:128,roof:-84,cowl:164,belt:-56,nose:-44,soft:10,sp:5},
+ hatch:{wr:50,wf:170,r:19,sill:-20,deck:-54,t:18,a:40,b:118,roof:-87,cowl:158,belt:-56,nose:-42,soft:12,sp:6},
+ pickup:{wr:46,wf:174,r:23,sill:-28,deck:-62,t:88,a:96,b:138,roof:-100,cowl:164,belt:-66,nose:-56,soft:6,sp:6,bed:1},
+ coupe:{wr:48,wf:174,r:20,sill:-17,deck:-50,t:30,a:80,b:118,roof:-77,cowl:160,belt:-51,nose:-34,soft:20,sp:5},
+ super:{wr:48,wf:176,r:20,sill:-15,deck:-55,t:40,a:100,b:126,roof:-68,cowl:166,belt:-48,nose:-24,soft:8,sp:5},
+ classic:{wr:50,wf:170,r:19,sill:-21,deck:-53,t:62,a:74,b:130,roof:-87,cowl:148,belt:-55,nose:-52,soft:3,sp:0},
+ cross:{wr:50,wf:170,r:22,sill:-25,deck:-62,t:14,a:34,b:122,roof:-97,cowl:160,belt:-64,nose:-50,soft:14,sp:5},
+ luxury:{wr:46,wf:176,r:21,sill:-18,deck:-55,t:46,a:80,b:128,roof:-84,cowl:160,belt:-57,nose:-45,soft:18,sp:10},
+ muscle:{wr:46,wf:172,r:22,sill:-19,deck:-57,t:44,a:72,b:110,roof:-78,cowl:136,belt:-55,nose:-48,soft:4,sp:5},
+ offroad:{wr:46,wf:174,r:25,sill:-32,deck:-70,t:10,a:16,b:136,roof:-113,cowl:154,belt:-74,nose:-64,soft:3,sp:6,rack:1},
+ van:{wr:46,wf:178,r:19,sill:-21,deck:-68,t:5,a:12,b:164,roof:-116,cowl:200,belt:-68,nose:-46,soft:12,sp:6},
+ mini:{wr:60,wf:162,r:18,sill:-20,deck:-52,t:40,a:58,b:120,roof:-90,cowl:150,belt:-56,nose:-40,soft:20,sp:4},
+ roadster:{wr:48,wf:172,r:20,sill:-17,deck:-50,t:66,a:96,b:104,roof:-66,cowl:140,belt:-48,nose:-36,soft:16,sp:10,open:1},
+ suv:{wr:46,wf:176,r:24,sill:-27,deck:-68,t:8,a:20,b:128,roof:-108,cowl:162,belt:-70,nose:-58,soft:10,sp:7,rack:1},
+ limo:{wr:38,wf:186,r:19,sill:-18,deck:-52,t:36,a:56,b:158,roof:-82,cowl:180,belt:-55,nose:-44,soft:12,sp:10}};
+function bodyPath(S){const p=new Path2D(),arch=S.r+5,s=S.soft;
+ p.moveTo(6,S.sill);p.lineTo(3,S.deck+14);p.quadraticCurveTo(4,S.deck,16,S.deck-1);
+ if(S.bed){p.lineTo(S.t,S.deck);p.lineTo(S.a-4,S.roof+8)}else{p.lineTo(S.t,S.belt-1);p.quadraticCurveTo(S.a-s,S.roof+s*.4,S.a,S.roof)}
+ p.quadraticCurveTo((S.a+S.b)/2,S.roof-4,S.b,S.roof);p.quadraticCurveTo(S.b+s,S.roof+2,S.cowl,S.belt);
+ p.quadraticCurveTo(208,S.nose-7,215,S.nose+2);p.quadraticCurveTo(220,S.nose+12,216,S.sill);
+ for(const wx of [S.wf,S.wr]){p.lineTo(wx+arch,S.sill);p.arc(wx,-S.r,arch,Math.asin(Math.max(-1,Math.min(1,(S.sill+S.r)/arch))),Math.PI-Math.asin(Math.max(-1,Math.min(1,(S.sill+S.r)/arch))),true)}
+ p.closePath();return p}
+function bodyDraw(g,S,type,color,spoiler){const o={};
+ const p=bodyPath(S),gr=g.createLinearGradient(0,S.roof,0,S.sill);
+ gr.addColorStop(0,shade(color,1.5));gr.addColorStop(.38,hx(color));gr.addColorStop(.52,shade(color,1.18));gr.addColorStop(.6,shade(color,.85));gr.addColorStop(1,shade(color,.38));
+ g.fillStyle=gr;g.fill(p);g.strokeStyle='#000a';g.lineWidth=1.6;g.stroke(p);
+ // الزجاج
+ const top=S.roof+6,bl=S.belt-3,wl=S.bed?S.a+4:S.t+(S.a-S.t)*.3+4,wr=S.cowl-6,mid=(S.a+S.b)/2+4;
+ if(!S.open){const gg=g.createLinearGradient(wl,top,wr,bl);gg.addColorStop(0,'#1b2a42');gg.addColorStop(.45,'#7fa6cc');gg.addColorStop(.55,'#2a4366');gg.addColorStop(1,'#122036');
+  g.fillStyle=gg;g.beginPath();g.moveTo(wl,bl);g.quadraticCurveTo(S.a-6,top+2,S.a+2,top);g.lineTo(S.b-2,top);g.quadraticCurveTo(S.b+8,top+2,wr,bl);g.closePath();g.fill();g.strokeStyle='#0c0d10';g.lineWidth=2.5;g.stroke();
+  g.fillStyle='#0c0d10';g.fillRect(mid-3,top,6,bl-top);if(type==='limo'||type==='van'||type==='suv')g.fillRect(mid-38,top,5,bl-top)}
+ else{g.strokeStyle='#c9ced8';g.lineWidth=3;g.beginPath();g.moveTo(S.cowl-4,S.belt);g.lineTo(S.b,S.roof);g.stroke();rr(g,S.t+10,S.belt-18,18,20,8,'#2a2026')}
+ // خطوط الأبواب والتفاصيل
+ g.strokeStyle='#0007';g.lineWidth=1.2;g.beginPath();g.moveTo(mid,bl+3);g.lineTo(mid,S.sill-4);g.moveTo(wr-2,bl+4);g.quadraticCurveTo(wr+6,S.sill-20,wr-6,S.sill-4);g.moveTo(wl+6,bl+4);g.lineTo(wl+16,S.sill-4);g.lineTo(wr-6,S.sill-4);g.stroke();
+ for(const hx_ of [mid-20,wr-22])rr(g,hx_,S.belt+7,11,3.5,1.5,'#e6e9ee','#0008',.8);
+ g.strokeStyle='#ffffff66';g.lineWidth=1.4;g.beginPath();g.moveTo(14,S.belt+4);g.quadraticCurveTo(110,S.belt-1,208,S.nose+3);g.stroke();
+ rr(g,wr-6,S.belt-9,13,9,4,shade(color,.75),'#000',1);
+ rr(g,S.wr+S.r+8,S.sill-5,S.wf-S.wr-2*S.r-16,6,2,'#15171d');
+ rr(g,206,S.nose+3,11,7,3,o.lights?'#fffbe0':'#cfd6df','#333',1);rr(g,212,S.sill-12,7,9,2,'#15171d');rr(g,209,S.nose+13,5,4,1,'#ffa62b');
+ rr(g,3,S.deck+6,8,11,2,o.brake?'#ff2a2a':'#8f1515','#300',1);if(o.brake){g.fillStyle='#ff303044';g.beginPath();g.arc(5,S.deck+11,18,0,7);g.fill()}
+ rr(g,0,S.sill-11,9,9,2,'#1a1c22');rr(g,-4,S.sill-5,13,5,2,'#aab0b9');
+ if(type==='muscle'){g.fillStyle='#fff9';g.fillRect(150,S.belt+1,56,3);rr(g,150,S.belt-7,24,7,3,'#15171d')}
+ if(type==='limo'){g.fillStyle='#d9a93a';g.fillRect(12,S.belt+12,190,2)}
+ if(S.rack){g.fillStyle='#22252b';g.fillRect(S.a+6,S.roof-8,S.b-S.a-12,3);for(let i=S.a+10;i<S.b;i+=22)g.fillRect(i,S.roof-7,3,6)}
+ if(type==='offroad')wheel(g,-5,S.belt+14,15,rim,0,6);
+ if(spoiler){g.fillStyle='#15171d';g.fillRect(14,S.deck-13,4,13);rr(g,1,S.deck-18,36,6,3,shade(color,.8),'#000',1)}
+ }
+// ثلاث سيارات سوبر تُشترى بالكوينز
+[['برق','Barq','super',0xd81f2a,true,1.45,2.0,500,8],['شهاب','Shihab','coupe',0xf2a516,true,1.55,2.2,800,8],['صاعقة','Saeqa','roadster',0x1463ff,false,1.66,2.45,1200,12]].forEach(([ar,en,type,color,sp,top,power,gems,cyl])=>{
+ const S=SPEC[type],f=116/220,w=116,h=Math.ceil(-S.roof*f)+4,c=document.createElement('canvas');c.width=w*8;c.height=h*8;
+ const q=c.getContext('2d');q.translate(0,h*8);q.scale(8*f,8*f);bodyDraw(q,S,type,color,sp);c.complete=true;
+ IMG[CARS.length]=c;CARS.push({f:'super_'+en,ar,en,w,h,x:[S.wr*f,S.wf*f],wr:S.r*f,top,power,price:0,gems,s:{cyl,wave:'sawtooth',cut:1500,sub:.25,turbo:.9}})});
 const painted={};
 function sprite(i,hue){const im=IMG[i];if(!hue||!im.complete||!im.width)return im;const key=i+':'+hue;
  if(!painted[key]){const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const q=c.getContext('2d');q.filter=`hue-rotate(${hue}deg)`;q.drawImage(im,0,0);painted[key]=c}return painted[key]}
@@ -70,13 +123,13 @@ function road(g,W,ry,rh,px,R,carX){
  if(R!==ROADS[0]){g.strokeStyle='#00000030';g.lineWidth=9;for(const f of [.55,.82]){g.beginPath();for(let x=0;x<=W+12;x+=16)g.lineTo(x,y(x)+rh*f);g.stroke()}}
  g.fillStyle='#151922';g.fillRect(0,ry+rh+24,W,60)}
 // مطبّات متباعدة على كل الطرق (ليست في السباق)
-const BUMP_GAP=6500,BUMP_W=130,BUMP_H=15;
-const bumpPos=x=>(((x+3500)%BUMP_GAP)+BUMP_GAP)%BUMP_GAP;
+const BUMP_OFF=9600,BUMP_GAP=14400,BUMP_W=130,BUMP_H=15;
+const bumpPos=x=>(((x+BUMP_OFF)%BUMP_GAP)+BUMP_GAP)%BUMP_GAP;
 const bumpAt=x=>{if(mode==='race')return 0;const u=bumpPos(x);return u<BUMP_W?Math.sin(u/BUMP_W*Math.PI)*BUMP_H:0};
 ROADS.forEach(R=>{const base=R.h;R.h=x=>base(x)+bumpAt(x)+Math.sin(x/23)*.7});
 function drawBumps(g,W,ry,rh,px,R,carX){
  if(mode==='race')return;const y=x=>ry-R.h(px+x-carX),left=px-carX;
- for(let n=Math.floor((left+3500)/BUMP_GAP)-1;n<=Math.floor((left+W+4200)/BUMP_GAP);n++){const x=n*BUMP_GAP-3500-left;
+ for(let n=Math.floor((left+BUMP_OFF)/BUMP_GAP)-1;n<=Math.floor((left+W+BUMP_OFF+700)/BUMP_GAP);n++){const x=n*BUMP_GAP-BUMP_OFF-left;
   for(let k=0;k<10;k++){const a=x+k*13,b=a+13;g.fillStyle=k%2?'#14161c':'#ffcc1f';g.beginPath();g.moveTo(a,y(a));g.lineTo(b,y(b));g.lineTo(b,y(b)+rh);g.lineTo(a,y(a)+rh);g.fill()}
   g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();for(let k=0;k<=BUMP_W;k+=10)g.lineTo(x+k,y(x+k));g.stroke();
   const sx=x-520,sy=y(sx);g.fillStyle='#9aa1ad';g.fillRect(sx-3,sy-58,6,58);g.fillStyle='#ffcc1f';g.strokeStyle='#d8362f';g.lineWidth=5;g.beginPath();g.moveTo(sx,sy-102);g.lineTo(sx+30,sy-52);g.lineTo(sx-30,sy-52);g.closePath();g.fill();g.stroke();
