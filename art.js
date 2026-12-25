@@ -79,11 +79,11 @@ function drawCar(g,x,y,k,i,o={}){
  const C=CARS[i],w=C.w,h=C.h,x0=C.x[0],x1=C.x[C.x.length-1],wR=o.wR||0,wF=o.wF||0,dR=o.dyR||0,dF=o.dyF||0,r=C.wr;
  if(!IMG[i].complete||!IMG[i].width)return;
  g.save();g.translate(x,y);
- g.fillStyle='#0008';g.beginPath();g.ellipse(0,(wR+wF)/2+1,w*k*.52,6,Math.atan2(wF-wR,(x1-x0)*k),0,7);g.fill();
- if(o.lights){const bx=w*k/2-4,by=-14*k+dF,b=g.createLinearGradient(bx,0,bx+250,0);b.addColorStop(0,'#fff3c477');b.addColorStop(1,'#fff3c400');g.fillStyle=b;g.beginPath();g.moveTo(bx,by-4);g.lineTo(bx+250,by-34);g.lineTo(bx+250,12);g.lineTo(bx,by+6);g.fill()}
+ const blob=(cx,cy,rx,ry,al)=>{g.save();g.translate(cx,cy);g.scale(rx,ry);const q=g.createRadialGradient(0,0,0,0,0,1);q.addColorStop(0,`rgba(0,0,0,${al})`);q.addColorStop(.6,`rgba(0,0,0,${al*.6})`);q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.beginPath();g.arc(0,0,1,0,7);g.fill();g.restore()};
+ blob(0,(wR+wF)/2+2,w*k*.6,11,.62);for(const wx of C.x)blob((wx-w/2)*k,wR+(wF-wR)*(wx-x0)/(x1-x0||1),r*k*1.25,4.5,.85);
+ if(o.lights&&!o.noBeam){const bx=w*k/2-4,by=-14*k+dF,b=g.createLinearGradient(bx,0,bx+250,0);b.addColorStop(0,'#fff3c477');b.addColorStop(1,'#fff3c400');g.fillStyle=b;g.beginPath();g.moveTo(bx,by-4);g.lineTo(bx+250,by-34);g.lineTo(bx+250,12);g.lineTo(bx,by+6);g.fill()}
  const gy=wx=>wR+(wF-wR)*(wx-x0)/(x1-x0||1),bd=wx=>dR+(dF-dR)*(wx-x0)/(x1-x0||1);
- for(const wx of C.x){const px=(wx-w/2)*k;g.fillStyle='#0a0b0f';g.beginPath();g.arc(px,-r*k+bd(wx),(r+1.6)*k,0,7);g.fill();
-  g.strokeStyle='#b8bec9';g.lineWidth=2.5;g.beginPath();g.moveTo(px,-r*k+gy(wx));for(let n=1;n<=6;n++){const t=n/6,yy=-r*k+gy(wx)+(bd(wx)-gy(wx)-r*k*1.1)*t;g.lineTo(px+(n%2?5:-5),yy)}g.stroke()}
+ for(const wx of C.x){const px=(wx-w/2)*k;g.fillStyle='#0a0b0f';g.beginPath();g.arc(px,-r*k+bd(wx),(r+1.3)*k,Math.PI,Math.PI*2);g.fill()}
  C.x.forEach((wx,n)=>wheel(g,(wx-w/2)*k,-r*k+gy(wx),r*k,o.rim??0xd5d9e0,(n===C.x.length-1?o.spin:o.rear??o.spin)||0,C.x.length>2||r>9?6:5,o.blur));
  g.translate((x0-w/2)*k,dR);g.rotate(Math.atan2(dF-dR,(x1-x0)*k));g.translate(-x0*k,-h*k);
  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(sprite(i,o.hue),0,0,w*k,h*k);
@@ -134,3 +134,13 @@ function drawBumps(g,W,ry,rh,px,R,carX){
   g.strokeStyle='#fff';g.lineWidth=3;g.beginPath();for(let k=0;k<=BUMP_W;k+=10)g.lineTo(x+k,y(x+k));g.stroke();
   const sx=x-520,sy=y(sx);g.fillStyle='#9aa1ad';g.fillRect(sx-3,sy-58,6,58);g.fillStyle='#ffcc1f';g.strokeStyle='#d8362f';g.lineWidth=5;g.beginPath();g.moveTo(sx,sy-102);g.lineTo(sx+30,sy-52);g.lineTo(sx-30,sy-52);g.closePath();g.fill();g.stroke();
   g.strokeStyle='#111';g.lineWidth=4;g.beginPath();g.moveTo(sx-14,sy-62);g.quadraticCurveTo(sx,sy-86,sx+14,sy-62);g.stroke()}}
+
+// ضوء يسقط على الطريق: مخروط في الهواء وبقعة على الإسفلت
+function beam(g,x,y,len,high,roadTop){
+ g.save();g.globalCompositeOperation='lighter';
+ const al=high?1:.6,c=g.createLinearGradient(x,0,x+len,0);c.addColorStop(0,`rgba(255,240,190,${.3*al})`);c.addColorStop(1,'rgba(255,240,190,0)');
+ g.fillStyle=c;g.beginPath();g.moveTo(x,y-30);g.lineTo(x+len,y-(high?120:45));g.lineTo(x+len,y+12);g.lineTo(x,y-20);g.fill();
+ g.beginPath();g.rect(x-10,roadTop,len+80,y-roadTop+60);g.clip();
+ g.translate(x+len*.52,y+2);g.scale(len*.52,high?52:24);const q=g.createRadialGradient(-.45,0,0,0,0,1);
+ q.addColorStop(0,`rgba(255,244,200,${.75*al})`);q.addColorStop(.55,`rgba(255,232,170,${.36*al})`);q.addColorStop(1,'rgba(255,232,170,0)');
+ g.fillStyle=q;g.beginPath();g.arc(0,0,1,0,7);g.fill();g.restore()}
