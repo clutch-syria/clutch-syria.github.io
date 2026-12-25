@@ -28,16 +28,18 @@ const sag=()=>{const m=SM(save.car);return -m.ride+m.wear*8};
 function hitBump(){const m=SM(save.car),kmh=car.v*3.6;burst(.18,110,Math.min(1.2,.3+kmh/100));
  if(kmh<=30){pop(T('عبرت المطب بهدوء','Smooth crossing'),'#2ee68a');return}
  shake=Math.min(.6,kmh/220);buzz(Math.min(220,kmh*2));
- m.wear=Math.min(1,m.wear+(kmh-30)/1100*(1-m.ride*.05)*(1+(m.soft-3)*.12));store();
+ // يضعف السسبنشن درجة واحدة كل 12 مطبًا سريعًا (ضربتان لكل مطب: محور خلفي وأمامي)
+ m.hits=(m.hits||0)+1;const worn=m.hits>=24;if(worn){m.hits=0;m.wear=Math.min(1,m.wear+.2)}store();
  if(m.wear>=1)say(T('السسبنشن تالف! أصلحه من صفحة التعديل','Suspension broken! Repair it in Tune'),4);
- else say(T('مطب بسرعة عالية! السسبنشن يتضرر','Too fast over the bump! Suspension damaged'),2)}
+ else if(worn)say(T('ضعف السسبنشن من كثرة المطبات','The suspension got weaker'),3);
+ else say(T('مطب بسرعة عالية! خفّف السرعة','Too fast over the bump! Slow down'),2)}
 function suspension(dt,acc){const R=roadNow(),px=car.d*24,C=CARS[save.car],m=SM(save.car),k=STIFF[m.soft-1],c=DAMP[m.soft-1]*(1-.85*m.wear),down=15+m.ride*.8-m.wear*5;
  for(const [w,wx,load] of [[car.R,C.x[0],acc],[car.F,C.x[C.x.length-1],-acc]]){const at=px+(wx-C.w/2)*CS,gy=-R.h(at);
   if(w.g===undefined){w.g=gy;w.y=gy}
   const on=bumpAt(at)>2;if(on&&!w.on&&car.v>1)hitBump();w.on=on;
   const gv=(gy-w.g)/dt;w.g=gy;
   w.v+=((gy-w.y)*k+(gv-w.v)*c+load*42)*dt;w.y+=w.v*dt;
-  const t=w.y-gy,lim=t>0?down:18;if(Math.abs(t)>lim){w.y=gy+Math.sign(t)*lim;if(t>0&&car.v>12&&car.knock<=0){car.knock=.4;shake=.3;m.wear=Math.min(1,m.wear+.015);store();burst(.12,90,1)}w.v=gv}}}
+  const t=w.y-gy,lim=t>0?down:18;if(Math.abs(t)>lim){w.y=gy+Math.sign(t)*lim;if(t>0&&car.v>12&&car.knock<=0){car.knock=.4;shake=.3;burst(.12,90,1)}w.v=gv}}}
 let shake=0,pops=[],near=new Set();
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 const pop=(t,col='#ffe37a')=>pops.push({t,col,life:1.4});
@@ -213,7 +215,7 @@ function tuneMenu(){finish();mode='garage';show(()=>{const m=SM(save.car),C=CARS
  else if(tab==='susp'){
   line(T('طراوة السسبنشن','Softness'),T(...[['قاسٍ جدًا','Very stiff'],['قاسٍ','Stiff'],['متوسط','Medium'],['طري','Soft'],['طري جدًا','Very soft']][m.soft-1]),m.soft/5,[[T('أقسى −','Stiffer −'),set(()=>m.soft--),m.soft<=1],[T('أطرى +','Softer +'),set(()=>m.soft++),m.soft>=5]]);
   line(T('ارتفاع السيارة','Ride height'),(m.ride>0?'+':'')+m.ride,(m.ride+8)/16,[[T('توطية ▼','Lower ▼'),set(()=>m.ride-=2),m.ride<=-8],[T('تعلية ▲','Raise ▲'),set(()=>m.ride+=2),m.ride>=8]]);
-  const cost=Math.ceil(m.wear*300);line(T('حالة السسبنشن','Condition'),Math.round((1-m.wear)*100)+'%',1-m.wear,[[m.wear?T('إصلاح ','Repair ')+Math.min(cost,save.money)+' 🪙':T('سليم','Healthy'),set(()=>{save.money-=Math.min(cost,save.money);m.wear=0}),!m.wear]])}
+  const cost=Math.ceil(m.wear*300);line(T('حالة السسبنشن','Condition'),Math.round((1-m.wear)*100)+'%',1-m.wear,[[m.wear?T('إصلاح ','Repair ')+Math.min(cost,save.money)+' 🪙':T('سليم','Healthy'),set(()=>{save.money-=Math.min(cost,save.money);m.wear=0;m.hits=0}),!m.wear]])}
  else{line(T('لون الهيكل','Paint'),HUES.indexOf(m.hue)+1+'/'+HUES.length,(HUES.indexOf(m.hue)+1)/HUES.length,[[T('تغيير اللون','Change paint'),set(()=>m.hue=HUES[(HUES.indexOf(m.hue)+1)%HUES.length])]]);
   line(T('لون العجلات','Rims'),RIMS.indexOf(m.rim)+1+'/4',(RIMS.indexOf(m.rim)+1)/4,[[T('تغيير العجلات','Change rims'),set(()=>m.rim=RIMS[(RIMS.indexOf(m.rim)+1)%4])]])}
 },true);menuEl.className='tune'}
