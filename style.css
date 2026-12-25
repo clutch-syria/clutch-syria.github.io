@@ -14,3 +14,23 @@ canvas{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none}
 .grid .btn{min-width:0;padding:8px 0}
 .sw{width:30px;height:30px;border-radius:50%;border:2px solid #fff}
 .row.scroll{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;width:100%;flex-shrink:0;touch-action:pan-x pan-y;padding-bottom:4px}.row.scroll .btn{flex-shrink:0}
+
+#menu.home{display:block!important;overflow:hidden;padding:0;text-align:left;font-size:inherit}
+.home .logo{position:absolute;left:3%;top:4%}
+.logo .big{font-size:2.7em;font-weight:900;font-style:italic;letter-spacing:.02em;background:linear-gradient(#fff 20%,#aab8cc 50%,#fff 56%,#7f8fa8);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 3px #000c);line-height:1.1}
+.logo .sub{font-size:.75em;background:linear-gradient(90deg,#2a9d9a,#2a9d9a00);padding:.15em .8em;margin-top:.2em}
+.home .top{position:absolute;right:2%;top:4%;display:flex;gap:.5em;align-items:center}
+.pill{background:#141a2ee6;border:2px solid #8a93a855;border-radius:.9em;padding:.45em .8em;font-weight:800;font-size:.85em;white-space:nowrap}
+.tile{--c:#49c6d6;position:relative;display:flex;align-items:center;gap:.6em;border:2px solid var(--c);border-radius:.8em;background:linear-gradient(#1b2036ee,#0d101eee);color:#fff;font-weight:800;box-shadow:0 0 .7em color-mix(in srgb,var(--c) 45%,transparent),inset 0 0 1.2em color-mix(in srgb,var(--c) 18%,transparent);transition:transform .08s}
+.tile:active{transform:scale(.95)}
+.tile .lb{color:var(--c);letter-spacing:.04em}
+.home .col{position:absolute;left:3%;top:27%;width:27%;display:flex;flex-direction:column;gap:.45em}
+.col .tile{height:2.45em;padding:0 .9em;font-size:1.1em}
+.home .bar{position:absolute;left:3%;bottom:3.5%;display:flex;gap:.7em;width:36%}
+.bar .tile{flex:1;justify-content:center;height:2.3em;font-size:.95em}
+.top .tile{width:2.4em;height:2.4em;justify-content:center;padding:0}
+.top .lb:empty{display:none}
+.badge{position:absolute;right:.6em;top:50%;transform:translateY(-50%);background:#c760d6;color:#fff;font-size:.65em;border-radius:1em;padding:.15em .6em}
+.top .badge{right:-.4em;top:0;background:#e8483f}
+.teal{--c:#4fd8cf}.blue{--c:#4fa8e0}.pink{--c:#d666e0}.orange{--c:#ff8c3a}.gold.tile{--c:#f0c050;background:linear-gradient(#1b2036ee,#0d101eee)}.violet{--c:#a98bff}.gift{--c:#4fdc80}.gear{--c:#8a93a8}
+.card.soon{font-size:30px;padding:26px 60px;border:2px solid #ff8c3a;box-shadow:0 0 20px #ff8c3a66}

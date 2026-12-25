@@ -21,16 +21,16 @@ const roadNow=()=>ROADS[mode==='open'?save.road:mode==='story'&&mission&&!['race
 const turboSize=()=>CARS[save.car].s.turbo+mods(save.car).turbo*.2;
 function breakEngine(why){shake=.8;buzz([200,80,300]);car.broken=true;car.on=false;car.dmg=1;thud();grind();say(why+T(' — اضغط «إصلاح»',' — press REPAIR'),5)}
 function knock(k){car.dmg+=k;shake=.4;buzz(120);car.knock=.4;burst(.12,220,1.3);if(car.dmg>=1)breakEngine(T('تعطّل المحرك!','Engine blown!'));}
-function suspension(dt,acc){const R=roadNow(),px=car.d*24;
- for(const [w,dx,load] of [[car.R,-52,acc*.9],[car.F,52,-acc*.9]]){const gy=-R.h(px+dx);
-  const a=(gy-w.y)*170-w.v*13+load*55;w.v+=a*dt;w.y+=w.v*dt;
-  const t=w.y-gy;if(Math.abs(t)>11){w.y=gy+Math.sign(t)*11;if(Math.abs(w.v)>130&&car.v>18&&car.knock<=0){car.knock=.5;car.dmg=Math.min(.99,car.dmg+.03);burst(.15,120,.9)}w.v*=-.25}w.g=gy}}
-let shake=0,pops=[],near=new Set();
-const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
-const pop=(t,col='#ffe37a')=>pops.push({t,col,life:1.4});
+function suspension(dt,acc){const R=roadNow(),px=car.d*24,C=CARS[save.car];
+ for(const [w,wx,load] of [[car.R,C.x[0],acc],[car.F,C.x[C.x.length-1],-acc]]){const gy=-R.h(px+(wx-C.w/2)*CS);
+  if(w.g===undefined){w.g=gy;w.y=gy}
+  const gv=(gy-w.g)/dt;w.g=gy;
+  // نابض ومخمّد: الهيكل يتأخر عن الدولاب فيرتفع ويهبط ويتأرجح
+  w.v+=((gy-w.y)*95+(gv-w.v)*5.5+load*42)*dt;w.y+=w.v*dt;
+  const t=w.y-gy;if(Math.abs(t)>15){w.y=gy+Math.sign(t)*15;if(Math.abs(w.v-gv)>260&&car.v>30&&car.knock<=0){car.knock=.5;shake=.3;car.dmg=Math.min(.99,car.dmg+.02);burst(.15,120,.9)}w.v=gv}}}
 function physics(dt){
  const v0=car.v;drivetrain(dt);const acc=clamp((car.v-v0)/dt,-12,12);
- suspension(Math.min(dt,.033),acc+(car.burn?6:0));
+ for(let n=0;n<3;n++)suspension(Math.min(dt,.033)/3,acc+(car.burn?7:0));
  const sz=turboSize(),want=sz&&car.on?pedal.gas*clamp((car.rpm-2200)/2600,0,1):0;
  if(car.tb>.55&&want<.1&&pedal.gas<.1){burst(.28,2600,.35);car.tb=0}
  car.tb+=(want-car.tb)*Math.min(1,dt*(want>car.tb?1.8:5));
@@ -115,7 +115,7 @@ function driveTick(dt){
  car.hit=Math.max(0,car.hit-dt);
  for(const t of traffic)if(!near.has(t)&&!car.hit&&car.v>22&&Math.abs(t.lane-Math.round(car.ly))===1&&Math.abs(t.d-car.d)<4){near.add(t);save.money+=5;store();pop(T('تجاوز جريء +5$','Close pass +5$'))}
  for(const t of traffic){t.d+=t.v*dt;const gap=t.d-car.d;
-  if(t.lane===Math.round(car.ly)&&Math.abs(gap)<(CARS[save.car].w+CARS[t.j].w)*.85/24-.5&&!car.hit){car.hit=2;shake=.7;buzz(250);car.v*=.35;car.dmg=Math.min(.9,car.dmg+.15);thud();say(T('صدمة!','CRASH!'),1.2);t.d=car.d+(gap>0?1:-1)*((CARS[save.car].w+CARS[t.j].w)*.85/24+2);
+  if(t.lane===Math.round(car.ly)&&Math.abs(gap)<(CARS[save.car].w+CARS[t.j].w)*.95/24-.5&&!car.hit){car.hit=2;shake=.7;buzz(250);car.v*=.35;car.dmg=Math.min(.9,car.dmg+.15);thud();say(T('صدمة!','CRASH!'),1.2);t.d=car.d+(gap>0?1:-1)*((CARS[save.car].w+CARS[t.j].w)*.95/24+2);
    if(mode==='story'&&mission.type==='fragile'&&++mission.crashes>=3)return fail(T('انكسرت الحمولة','Cargo broken'))}}
  if(mode!=='story')return;const m=mission;
  if(m.type==='timed'){m.left-=dt;if(m.left<=0)return fail(T('انتهى الوقت','Out of time'))}
@@ -133,17 +133,38 @@ function done(i){const first=i===save.mission,prize=first?250+i*30:60;save.money
 function fail(why){const i=mission.i;finish();store();result(why,()=>startMission(i),T('أعد من آخر محطة','Retry from last stop'))}
 
 // ---------- القوائم ----------
-function show(build,full){menuEl.innerHTML='';menuEl.className=full?'full':'';menuEl.style.display=build?'flex':'none';if(build){held={};pedal.gas=pedal.clutch=pedal.brake=0;build()}}
+function show(build,full){menuEl.innerHTML='';menuEl.dir=save.lang==='ar'?'rtl':'ltr';menuEl.className=full?'full':'';menuEl.style.display=build?'flex':'none';if(build){held={};pedal.gas=pedal.clutch=pedal.brake=0;build()}}
 const el=(tag,cls,txt,par=menuEl)=>{const e=document.createElement(tag);e.className=cls;e.textContent=txt;par.appendChild(e);return e};
 const row=()=>el('div','row','');
 const btn=(txt,fn,par,cls='',off)=>{const b=el('button','btn '+cls,txt,par);b.disabled=!!off;b.onclick=()=>{goFull();audio();fn()};return b};
 const title=t=>el('div','title',t),money=()=>el('div','card',`💰 ${save.money}$`);
-function home(){finish();mode=null;paused=false;show(()=>{title(T('سيد الدبرياج','CLUTCH SYRIA'));money();
- let r=row();btn(T('▶ ابدأ','▶ Start'),modes,r,'gold');btn(T('🚗 السيارة','🚗 Cars'),carsMenu,r);btn(T('🔧 تعديل','🔧 Tune'),tuneMenu,r);
- r=row();btn(save.lang==='ar'?'English':'العربية',()=>{save.lang=save.lang==='ar'?'en':'ar';store();home()},r);
- btn(save.auto?T('غيار: أوتوماتيك','Gearbox: Auto'):T('غيار: يدوي','Gearbox: Manual'),()=>{save.auto=!save.auto;store();home()},r);
- btn(save.hd===1?'1080p':'2K',()=>{save.hd=save.hd===1?2:1;store();resize();home()},r);
- btn(save.sound?'🔊':'🔇',()=>{save.sound=!save.sound;store();home()},r)})}
+const today=()=>new Date().toDateString();
+const rank=()=>{const n=save.mission;return n>=30?T('سيد الدبرياج','Clutch Master'):n>=15?T('محترف','Pro'):n>=5?T('سائق','Driver'):T('مبتدئ','Rookie')};
+function tile(par,cls,icon,label,fn,badge){const b=el('button','tile '+cls,'',par);el('span','ic',icon,b);el('span','lb',label,b);if(badge)el('span','badge',badge,b);b.onclick=()=>{goFull();audio();click();fn()};return b}
+function home(){finish();mode=null;paused=false;show(()=>{
+ menuEl.className='home';menuEl.dir='ltr';
+ const logo=el('div','logo','');el('div','big','CLUTCH SYRIA',logo);el('div','sub',T('سيد الدبرياج — محاكي القابض والغيار','Manual clutch & gear simulation'),logo);
+ const top=el('div','top','');
+ el('div','pill','🪙 '+save.money,top);
+ const card=el('div','pill',`🏎️ ${rank()} · ${T('المهمة','Mission')} ${Math.min(save.mission+1,30)}/30`,top);
+ if(save.gift!==today())tile(top,'gift','🎁','',()=>{save.gift=today();save.money+=150;store();result(T('هديتك اليومية: 150 قطعة','Daily gift: 150 coins'),home)},'!');
+ tile(top,'gear','⚙️','',settings);
+ const col=el('div','col','');
+ tile(col,'teal','🏆',T('المسيرة','CAREER'),storyMenu,save.mission<30?String(30-save.mission):'');
+ tile(col,'blue','🛣️',T('قيادة حرة','FREE DRIVE'),openMenu);
+ tile(col,'pink','🏁',T('سباق','RACE'),raceMenu);
+ tile(col,'orange','🛒',T('المتجر','SHOP'),shopMenu,T('قريباً','SOON'));
+ const bar=el('div','bar','');
+ tile(bar,'gold','🚗',T('الكراج','GARAGE'),carsMenu);
+ tile(bar,'violet','🔧',T('التعديل','TUNE'),tuneMenu);
+})}
+function shopMenu(){show(()=>{title(T('المتجر','Shop'));el('div','card soon',T('🛒 قريباً','🛒 Coming soon'));btn(T('رجوع','Back'),home,row(),'gold')},true)}
+function settings(){show(()=>{title(T('الإعدادات','Settings'));const r=row();
+ btn(save.lang==='ar'?'English':'العربية',()=>{save.lang=save.lang==='ar'?'en':'ar';store();settings()},r);
+ btn(save.auto?T('ناقل الحركة: آلي','Gearbox: Auto'):T('ناقل الحركة: يدوي','Gearbox: Manual'),()=>{save.auto=!save.auto;store();settings()},r);
+ btn(T('الدقة: ','Quality: ')+(save.hd===1?'1080p':'2K'),()=>{save.hd=save.hd===1?2:1;store();resize();settings()},r);
+ btn(save.sound?T('الصوت: يعمل','Sound: on'):T('الصوت: متوقف','Sound: off'),()=>{save.sound=!save.sound;store();settings()},r);
+ btn(T('رجوع','Back'),home,row(),'gold')},true)}
 function modes(){show(()=>{title(T('اختار اللعب','Choose mode'));const r=row();
  btn(T('🏁 سباق','🏁 Race'),raceMenu,r,'gold');btn(T('🛣️ طريق مفتوح','🛣️ Free drive'),openMenu,r);btn(T('📖 القصة','📖 Story'),storyMenu,r);btn(T('رجوع','Back'),home,row())})}
 function openMenu(){show(()=>{title(T('طريق مفتوح','Free drive'));let r=row();ROADS.forEach((k,i)=>btn(T(k.ar,k.en),()=>{save.road=i;store();openMenu()},r,save.road===i?'gold':''));r=row();
@@ -206,6 +227,7 @@ addEventListener('keydown',e=>{if(!car)return;if(keys[e.key])pedal[keys[e.key]]=
 addEventListener('keyup',e=>{if(keys[e.key])pedal[keys[e.key]]=0});
 function resize(){const w=innerWidth,h=innerHeight;rot=h>w;const sw=rot?h:w,sh=rot?w:h;
  K=Math.min(sh/540,sw/1100);W=sw/K;H=sh/K;stage.style.width=sw+'px';stage.style.height=sh+'px';stage.style.transform=rot?`translateX(${w}px) rotate(90deg)`:'none';
+ menuEl.style.fontSize=Math.min(sh/24,sw/50)+'px';
  const d=Math.min(4,Math.max(devicePixelRatio||1,(save.hd===1?1920:2560)/sw));cv.width=sw*d;cv.height=sh*d;g.setTransform(d*K,0,0,d*K,0,0)}
 addEventListener('resize',resize);
 function goFull(){const d=document.documentElement;if(document.fullscreenElement||!d.requestFullscreen||!matchMedia('(pointer:coarse)').matches)return;
@@ -307,11 +329,24 @@ function hud(){const L=layout();g.fillStyle='#0b0e17e6';g.fillRect(0,0,W,48);
  if(mode==='race'){g.fillStyle='#fff5';g.fillRect(W*.25,58,W*.5,4);for(const [d,c] of [...foes.map(f=>[f.d,'#4aa8ff']),[car.d,'#ff4d4d']]){g.fillStyle=c;g.beginPath();g.arc(W*.25+W*.5*clamp(d/race.len,0,1),60,7,0,7);g.fill()}
   if(count>-.8)text(count>0?Math.ceil(count):T('انطلق!','GO!'),W/2,130,54,count>0?'#ffc24b':'#2ee68a')}
  if(msgT>0){g.font='bold 18px system-ui';const w=g.measureText(msg).width+30;rr(g,W/2-w/2,145,w,34,10,'#0b0e17d9','#ffc24b');text(msg,W/2,168,18,'#ffe37a')}}
+function cityNight(){
+ const s=g.createLinearGradient(0,0,0,H*.55);s.addColorStop(0,'#05071a');s.addColorStop(1,'#1c2348');g.fillStyle=s;g.fillRect(0,0,W,H);
+ g.fillStyle='#fff';for(let i=0;i<70;i++){g.globalAlpha=.3+.5*Math.abs(Math.sin(clock+i));g.fillRect(hash(i)*W,hash(i+40)*H*.3,1.5,1.5)}g.globalAlpha=1;
+ for(const [step,base,col,lit] of [[58,H*.5,'#10142c',.18],[86,H*.56,'#171c3a',.26]])for(let i=0;i*step<W+step;i++){const x=i*step,bh=H*.12+hash(i+step)*H*.2;g.fillStyle=col;g.fillRect(x,base-bh,step-6,bh+H);
+  for(let y=base-bh+10;y<base-8;y+=16)for(let c=8;c<step-16;c+=14)if(hash(i*37+y+c)<lit){g.fillStyle=hash(c+y)<.8?'#ffd27a':'#7fe0ff';g.fillRect(x+c,y,5,7)}
+  if(hash(i*3+step)<.14){const n=hash(i)<.5?'#ff4fa8':'#3ae0ff';g.shadowColor=n;g.shadowBlur=14;g.fillStyle=n;g.fillRect(x+step*.4,base-bh+16,6,44);g.shadowBlur=0}}
+ g.fillStyle='#1a1e2c';g.fillRect(0,H*.56,W,H);g.fillStyle='#2b3142';g.fillRect(0,H*.66,W,5);g.fillRect(0,H*.78,W,3);
+ g.fillStyle='#c9a44a88';for(let x=(clock*0)%90;x<W;x+=90)g.fillRect(x,H*.72,42,3);
+ g.strokeStyle='#ffffff30';g.lineWidth=3;for(let x=40;x<W;x+=W/5){g.beginPath();g.moveTo(x,H*.99);g.lineTo(x+22,H*.86);g.stroke()}
+ for(const lx of [W*.45,W*.9]){const c=g.createLinearGradient(0,H*.28,0,H*.66);c.addColorStop(0,'#ffe9b055');c.addColorStop(1,'#ffe9b000');g.fillStyle=c;g.beginPath();g.moveTo(lx-6,H*.28);g.lineTo(lx+6,H*.28);g.lineTo(lx+70,H*.66);g.lineTo(lx-70,H*.66);g.fill();g.fillStyle='#4a5068';g.fillRect(lx-2,H*.28,4,H*.38);g.fillStyle='#ffe9b0';g.fillRect(lx-9,H*.275,18,5)}
+}
 function menuScene(){
- const R=ROADS[0],ry=H*.55;scenery(g,W,H,ry,clock*30,R);road(g,W,ry,H*.34,clock*30,R,0);const m=mods(save.car),C=CARS[save.car];
- const fit=(i,w,h)=>Math.min(w/CARS[i].w,h/CARS[i].h);
- if(mode==='garage')drawCar(g,W/2,H*.58,fit(save.car,W*.5,H*.32),save.car,{lights:true,hue:m.hue,rim:m.rim});
- else{for(let n=0;n<4;n++){const i=(save.car+n*9+5)%CARS.length;drawCar(g,W*(.14+n*.24),H*.5,fit(i,W*.2,110),i,{})}drawCar(g,W/2,H*.72,fit(save.car,320,150),save.car,{lights:true,hue:m.hue,rim:m.rim})}
+ cityNight();const m=mods(save.car),C=CARS[save.car],fit=(i,w,h)=>Math.min(w/CARS[i].w,h/CARS[i].h);
+ const park=(i,x,y,w,h,glow,o)=>{const q=g.createRadialGradient(x,y,4,x,y,w*.6);q.addColorStop(0,glow);q.addColorStop(1,'#0000');g.save();g.translate(x,y);g.scale(1,.18);g.translate(-x,-y);g.fillStyle=q;g.fillRect(x-w*.6,y-w*.6,w*1.2,w*1.2);g.restore();drawCar(g,x,y,fit(i,w,h),i,o)};
+ if(mode==='garage'){park(save.car,W/2,H*.6,W*.5,H*.34,'#3ae0ff66',{lights:true,hue:m.hue,rim:m.rim});return}
+ const pick=n=>(save.car+n*9+5)%CARS.length;
+ [[.45,'#ff4fa855'],[.66,'#3ae0ff55'],[.87,'#ffc24b55']].forEach(([x,c],n)=>park(pick(n),W*x,H*.64,W*.17,H*.15,c,{}));
+ park(save.car,W*.68,H*.9,W*.38,H*.26,'#2ee68a66',{lights:true,hue:m.hue,rim:m.rim,dyR:Math.sin(clock*22)*.7,dyF:Math.sin(clock*22)*.7});
 }
 let last=0;
 function loop(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;clock+=dt;
