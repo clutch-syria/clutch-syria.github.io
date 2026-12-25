@@ -14,7 +14,11 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 let W=1200,H=540,K=1,rot=false,state='menu',mode=null,mission=null,race=null,car,traffic=[],foes=[],msg='',msgT=0,paused=false,time=0,count=0,clock=0;
 const say=(m,t=2)=>{msg=m;msgT=t};
 const pedal={clutch:0,gas:0,brake:0};let held={};
-const newCar=on=>({v:0,d:0,rpm:on?900:0,gear:0,on,c:0,lane:3,ly:3,temp:30,dmg:0,n2o:1,boost:0,hit:0,spin:0,knob:{col:1,row:0},tb:0,ws:0,burn:false,broken:false,flame:0,knock:0,lastGas:0,rear:0,R:{y:0,v:0},F:{y:0,v:0},lastG:0});
+const newCar=on=>({v:0,d:0,rpm:on?900:0,gear:0,on,c:0,lane:3,ly:3,temp:30,dmg:0,n2o:1,boost:0,hit:0,spin:0,knob:{col:1,row:0},tb:0,ws:0,burn:false,broken:false,flame:0,knock:0,lastGas:0,rear:0,R:{y:0,v:0},F:{y:0,v:0},lastG:0,ang:0,slip:0});
+const bodyDmg=()=>mods(save.car).body||0;
+// ضربة المطب: المخمّدات لا تلحق فتنتقل إلى الهيكل، وتتضرر السيارة 5–10%
+function bumpDamage(){if(car.broken)return;const m=mods(save.car),k=.05+.05*clamp((car.v*3.6-20)/100,0,1);m.body=Math.min(1,bodyDmg()+k);store();shake=Math.max(shake,.35+k*3);buzz(120+k*1500);thud();pop(T('مطب! ضرر +','Bump! Damage +')+Math.round(k*100)+'%','#ff6a5a');
+ if(m.body>=1){car.broken=true;car.on=false;say(T('تعطّلت السيارة! اضغط «إصلاح»','Car wrecked! Press REPAIR'),5)}}
 
 // ---------- الفيزياء ----------
 const roadNow=()=>ROADS[mode==='open'?save.road:mode==='story'&&mission&&!['race','timed'].includes(mission.type)?mission.i%5:0];
@@ -26,24 +30,23 @@ const SM=i=>{const m=mods(i);if(m.soft===undefined){m.soft=3;m.ride=0;m.wear=0}r
 // ارتفاع الهيكل المضاف: التعلية ترفعه، والتلف يهبطه
 const sag=()=>{const m=SM(save.car);return -m.ride+m.wear*8};
 function hitBump(){const m=SM(save.car),kmh=car.v*3.6;burst(.18,110,Math.min(1.2,.3+kmh/100));
- if(kmh<=30){pop(T('عبرت المطب بهدوء','Smooth crossing'),'#2ee68a');return}
- shake=Math.min(.6,kmh/220);buzz(Math.min(220,kmh*2));
+ if(kmh<=30)return;
  // يضعف السسبنشن درجة واحدة كل 12 مطبًا سريعًا (ضربتان لكل مطب: محور خلفي وأمامي)
  // القاسي يتلف أسرع والطري أبطأ
  m.hits=(m.hits||0)+[2,1.5,1,.8,.65][m.soft-1];const worn=m.hits>=24;if(worn){m.hits=0;m.wear=Math.min(1,m.wear+.2)}store();
  if(m.wear>=1)say(T('السسبنشن تالف! أصلحه من صفحة التعديل','Suspension broken! Repair it in Tune'),4);
- else if(worn)say(T('ضعف السسبنشن من كثرة المطبات','The suspension got weaker'),3);
- else say(T('مطب بسرعة عالية! خفّف السرعة','Too fast over the bump! Slow down'),2)}
+ else if(worn)say(T('ضعف السسبنشن من كثرة المطبات','The suspension got weaker'),3)}
 const GRAV=2400;
 function suspension(dt,acc,back){const R=roadNow(),px=car.d*24-back,C=CARS[save.car],m=SM(save.car),k=STIFF[m.soft-1],down=22+m.ride*.8-m.wear*8,
  zeta=[.65,.5,.42,.36,.32][m.soft-1]*(1-.8*m.wear),base=2*Math.sqrt(k);
  const ends=[[car.R,C.x[0],acc],[car.F,C.x[C.x.length-1],-acc]],F=[];
  for(const [w,wx,load] of ends){const at=px+(wx-C.w/2)*CS,gy=-R.h(at);
   if(w.g===undefined){w.g=w.wy=w.y=gy;w.wv=0;w.v=0}
-  const on=bumpAt(at)>2;if(on&&!w.on&&car.v>1)hitBump();w.on=on;
+  const on=bumpAt(at)>2;if(on&&!w.on&&car.v>1){hitBump();w.v-=Math.min(230,80+car.v*5);if(w===car.F)bumpDamage()}w.on=on;
   const gv=clamp((gy-w.g)/dt,-600,600);w.g=gy;
   // الدولاب له وزنه: يصعد مع المطب فورًا، ويطير قليلًا بعده ثم يهبط
-  w.wv+=GRAV*dt;w.wy+=w.wv*dt;if(w.wy>=gy){if(w.wv-gv>260)burst(.08,100,.5);w.wy=gy;w.wv=gv}
+  w.wv+=GRAV*dt;w.wy+=w.wv*dt;if(w.wy>=gy){if(w.wv-gv>260)burst(.08,100,.5);w.wy=gy;w.wv=Math.max(gv,-220)}   // قفزة الدولاب محدودة حتى مع السرعة العالية
+ 
   const x=w.wy-w.y,xv=w.wv-w.v,c=base*zeta*(xv<0?[1,.85,.55,.22,.08][m.soft-1]:[1.35,1.35,1,.5,.15][m.soft-1]);   // تخميد الانضغاط أخف من تخميد الارتداد
   let f=k*x+c*xv+load*k*.34-w.v*[0,0,2,5,6][m.soft-1]*(1-.8*m.wear);
   const travel=w.y-w.wy;if(travel>down*.75)f-=(travel-down*.75)*k*3;   // مصدّ المطاط
@@ -58,6 +61,7 @@ const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 const pop=(t,col='#ffe37a')=>pops.push({t,col,life:1.4});
 function physics(dt){
  const v0=car.v;drivetrain(dt);const acc=clamp((car.v-v0)/dt,-12,12);
+ if(car.on)car.ang=(car.ang+dt*6.283*(1.1+car.rpm/1500))%(Math.PI*4);
  const h=Math.min(dt,.033)/6,v=car.v*(car.gear<0?-1:1)*24;
  // الأرض تتحرك تدريجيًا بين الخطوات الصغيرة حتى لا يطير الدولاب
  for(let n=0;n<6;n++)suspension(h,acc+(car.burn?7:0),v*h*(5-n));
@@ -70,7 +74,7 @@ function physics(dt){
  const spinning=car.burn||car.ws>0;car.rear+=dt*(spinning?40:car.v*(car.gear<0?-1:1)*3);
 }
 function drivetrain(dt){
- const s=stats(),R=roadNow();s.grip*=R.grip;s.power*=1+.16*car.tb*Math.min(1,turboSize());
+ const s=stats(),R=roadNow();s.grip*=R.grip;s.power*=(1+.16*car.tb*Math.min(1,turboSize()))*(1-.35*bodyDmg());
  let gas=pedal.gas,cl=pedal.clutch;const gr=car.gear,gg=Math.abs(gr);
  car.n2o=Math.min(1,car.n2o+dt*.025);
  car.burn=car.on&&car.gear>0&&pedal.brake>.5&&gas>.55&&car.v<2.5&&cl<.3;
@@ -84,7 +88,14 @@ let nitro=1;if(car.boost>0){car.boost-=dt;nitro=1.7}
   car.c=cl>car.c?cl:Math.max(cl,car.c-dt*1.8);
   if(car.on){const e=gr?clamp((.85-car.c)/.65,0,1):0;
    car.rpm+=(900+gas*6500-car.rpm)*Math.min(1,dt*4*(1-e));
-   if(e>0){const top=TOP[gg]*s.top,diff=car.rpm-car.v/top*7200;car.rpm+=(-diff*e*3+gas*1600*e)*dt;
+   const vi=gg===1||gr<0?900/7200*TOP[1]*s.top:0;
+   if(e>0&&gas<.1&&vi&&car.v<vi*1.15){
+    // المحرك على سرعة الخمول يسحب السيارة بهدوء، ورفع القابض فجأة يطفئه
+    const slip=e*Math.max(0,1-car.v/vi);car.v+=e*2.8*Math.max(0,1-car.v/vi)*dt+(car.v<vi?e*(.12+(car.v>1?R.drag:0))*dt:0);
+    car.rpm+=(900-520*slip-car.rpm)*Math.min(1,dt*10);car.slip=slip>.5?car.slip+(slip-.5)*dt*50:Math.max(0,car.slip-dt*3);
+    if(slip>.3)shake=Math.max(shake,.06);
+    if(car.slip>=1){car.slip=0;car.on=false;shake=.35;buzz(150);say(T('انطفأ المحرك! ارفع قدمك عن القابض ببطء','Stalled! Release the clutch slowly'),3)}}
+   else if(e>0){const top=TOP[gg]*s.top,diff=car.rpm-car.v/top*7200;car.rpm+=(-diff*e*3+gas*1600*e)*dt;
     let a=Math.max(.35,1-Math.pow((car.rpm-4800)/5200,2))*(car.rpm<7300?gas:0)*PULL[gg]*s.power*nitro*e;
     if(diff<-300)a=Math.max(-7,diff/700)*e;
     if(a>s.grip){a=s.grip*.72;car.ws=.3;say(T('الإطارات تنزلق!','WHEELSPIN!'),.3)}
@@ -110,12 +121,12 @@ function trySelect(n){
 }
 const lane=d=>{if(state==='play'&&!paused)car.lane=clamp(car.lane+d,0,3)};
 function ignition(){if(car.on){car.on=false;return}
- if(car.broken){const cost=Math.min(150,save.money);save.money-=cost;store();car.broken=false;car.dmg=0;car.temp=40;car.v=0;setGear(0);say(T('تم إصلاح المحرك','Engine repaired')+` -${cost}$`);return}
+ if(car.broken){const cost=Math.min(150,save.money);save.money-=cost;store();car.broken=false;car.dmg=0;mods(save.car).body=0;store();car.temp=40;car.v=0;setGear(0);say(T('تم إصلاح المحرك','Engine repaired')+` -${cost}$`);return}
  if(!save.auto&&car.gear&&pedal.clutch<.6){say(T('اضغط القابض أو انقل إلى N','Clutch in or select N'));return}car.on=true;car.rpm=900;crank()}
 
 // ---------- أنماط اللعب ----------
 const rainNow=()=>save.weather===2||(save.weather===0&&Math.floor(clock/70)%3===2);
-function begin(m){items=[];nextItem=60;nextKm=1000;pops=[];near=new Set();shake=0;marks=[];parts=[];mode=m;state='play';paused=false;clock=0;time=0;held={};traffic=[];foes=[];mission=null;race=null;car=newCar(m==='race');show(null)}
+function begin(m){items=[];nextItem=60;nextKm=1000;pops=[];near=new Set();shake=0;marks=[];parts=[];mode=m;state='play';paused=false;clock=0;time=0;held={};traffic=[];foes=[];mission=null;race=null;car=newCar(m==='race');bumpSeed=Math.random()*1000|0;if(m!=='race'&&bodyDmg()>=1)car.broken=true;show(null)}
 function startRace(len,n,done){
  begin('race');count=3.5;race={len,done};car.lane=car.ly=3;
  const s=stats();car.on=true;foes=Array.from({length:n},(_,i)=>{const j=clamp(save.car+i-(save.car>CARS.length-4?2:0),0,CARS.length-1);return{d:0,v:0,lane:2-i,j,top:43*s.top*(.9+i*.07+Math.random()*.05),acc:3.9*Math.sqrt(s.power)*(.9+i*.08)}});
@@ -246,6 +257,7 @@ function tuneMenu(){finish();mode='garage';show(()=>{const m=SM(save.car),C=CARS
  const tabs=el('div','row','',p);for(const [id,a,e] of [['perf','🔧 الأداء','🔧 Performance'],['susp','🛞 السسبنشن','🛞 Suspension'],['look','🎨 المظهر','🎨 Look']])btn(T(a,e),()=>{tab=id;tuneMenu()},tabs,tab===id?'gold':'');
  const line=(name,value,fill,buttons)=>{const r=el('div','opt','',p),t=el('div','t','',r);el('span','',name,t);el('b','',value,t);const bar=el('div','meter','',r);el('i','',' ',bar).style.width=fill*100+'%';const bs=el('div','row','',r);for(const [txt,fn,off] of buttons)btn(txt,fn,bs,'',off)};
  const set=fn=>()=>{fn();store();bounce=1.4;tuneMenu()};
+ if(tab==='perf'){const bd=m.body||0,bc=Math.ceil(bd*600);line(T('حالة السيارة','Car condition'),Math.round((1-bd)*100)+'%',1-bd,[[bd?T('إصلاح ','Repair ')+Math.min(bc,save.money)+' 💵':T('سليمة','Healthy'),set(()=>{save.money-=Math.min(bc,save.money);m.body=0}),!bd]])}
  if(tab==='perf')for(const [k,a,e] of [['engine','المحرك','Engine'],['tyres','الإطارات','Tyres'],['turbo','التيربو','Turbo']]){const cost=200*(m[k]+1),max=m[k]>=5;
   line(T(a,e),m[k]+'/5',m[k]/5,[[max?T('اكتمل','Maxed'):T('تطوير ','Upgrade ')+cost+' 💵',set(()=>{save.money-=cost;m[k]++}),max||save.money<cost]])}
  else if(tab==='susp'){
@@ -337,20 +349,39 @@ function dial(x,y,r,v,label,value){g.fillStyle='#0b0f1a';g.beginPath();g.arc(x,y
 function pedalDraw(r,v,col,name){box(r,'#0d111d');const h=46,y=r[1]+10+v*(r[3]-h-20);g.fillStyle='#222a3c';g.fillRect(r[0]+r[2]/2-7,r[1]+8,14,y-r[1]);
  rr(g,r[0]+10,y,r[2]-20,h,9,col,'#0008');for(let i=0;i<4;i++){rr(g,r[0]+18,y+7+i*9.5,r[2]-36,4,2,'#0006')}
  text(name,r[0]+r[2]/2,r[1]+r[3]+12,13)}
+// ترتيب الإشعال الحقيقي: موضع كل أسطوانة في الدورة
+const FIRE={3:[0,2,1],4:[0,3,1,2],6:[0,4,2,5,1,3],8:[0,7,3,2,5,4,6,1]};
+function engineDraw(g,x0,ey,wid,n){
+ const step=wid/n,cw=step-2,cy=ey+108,R=13,len=36,order=FIRE[n]||[...Array(n).keys()],P=Math.PI*4;
+ rr(g,x0-1,ey+24,wid+2,66,4,'#3a4256');g.fillStyle='#8a93a8';g.fillRect(x0,cy-2,wid,4);
+ for(let i=0;i<n;i++){const x=x0+i*step+1,mid=x+cw/2,c=((car.ang-order[i]*P/n)%P+P)%P,st=Math.floor(c/Math.PI),t=c/Math.PI-st;
+  const sn=Math.sin(c),pin=cy-(R*Math.cos(c)+Math.sqrt(len*len-R*R*sn*sn)),top=pin-8,swing=Math.min(R,cw*.5+1),px=mid+sn*swing,py=cy-Math.cos(c)*R;
+  g.fillStyle='#090c14';g.fillRect(x+1,ey+40,cw-2,52);
+  // الأشواط الأربعة: احتراق، عادم، سحب، ضغط
+  if(car.on){g.fillStyle=st===0?`rgba(255,${120+120*(1-t)|0},30,${1-t*.6})`:st===1?'rgba(140,140,150,.5)':st===2?'rgba(80,170,255,.55)':`rgba(150,110,230,${.35+t*.5})`;g.fillRect(x+1,ey+40,cw-2,Math.max(0,top-ey-40))}
+  // الصمامات: السحب يسار والعادم يمين
+  for(const [vx,open,col] of [[x+cw*.27,car.on&&st===2?Math.sin(t*Math.PI):0,'#6bb6ff'],[x+cw*.73,car.on&&st===1?Math.sin(t*Math.PI):0,'#c9ccd6']]){const d=open*6;g.strokeStyle=col;g.lineWidth=1.5;g.beginPath();g.moveTo(vx,ey+27);g.lineTo(vx,ey+40+d);g.moveTo(vx-cw*.17,ey+40+d);g.lineTo(vx+cw*.17,ey+40+d);g.stroke()}
+  g.fillStyle='#e8e8ee';g.fillRect(mid-1,ey+28,2,13);
+  if(car.on&&st===0&&t<.25){g.fillStyle='#fff6b0';g.beginPath();g.arc(mid,ey+43,Math.min(7,cw*.4),0,7);g.fill()}
+  // المكبس وحلقاته وذراع التوصيل
+  g.strokeStyle='#aeb6c8';g.lineWidth=Math.max(2,Math.min(5,cw*.2));g.lineCap='round';g.beginPath();g.moveTo(mid,pin);g.lineTo(px,py);g.stroke();
+  rr(g,x+1,top,cw-2,16,2,car.temp>115?'#e2564b':'#c9ced9');g.fillStyle='#4a5062';g.fillRect(x+1,top+3,cw-2,1.5);g.fillRect(x+1,top+6,cw-2,1.5);
+  g.fillStyle='#4a5062';g.beginPath();g.arc(mid,pin,2,0,7);g.fill();
+  // عمود الكرنك وثقل الموازنة
+  g.strokeStyle='#6f7890';g.lineWidth=Math.max(3,cw*.28);g.beginPath();g.moveTo(mid,cy);g.lineTo(px,py);g.stroke();
+  const wr=Math.min(8,cw*.42),a0=Math.atan2(cy-py,mid-px);g.fillStyle='#59627a';g.beginPath();g.moveTo(mid,cy);g.arc(mid,cy,wr+4,a0-.9,a0+.9);g.fill();
+  g.fillStyle='#d8dce6';g.beginPath();g.arc(px,py,Math.min(3.5,cw*.2),0,7);g.fill();g.beginPath();g.arc(mid,cy,2.5,0,7);g.fill();g.lineCap='butt'}}
 function dashboard(){const L=layout(),cx=W/2;g.fillStyle='#0b0e17';g.fillRect(0,L.top,W,H-L.top);g.fillStyle='#2a3247';g.fillRect(0,L.top,W,2);
  for(const [r,t] of [[L.lUp,'▲'],[L.rUp,'▲'],[L.lDn,'▼'],[L.rDn,'▼']]){box(r,'#3d86a8','#8fd3ee');text(t,r[0]+46,r[1]+60,28)}
  if(!save.auto)pedalDraw(L.clutch,car.c,'#4aa8d8',T('القابض','CLUTCH'));
  pedalDraw(L.brake,pedal.brake,'#e2564b',T('المكابح','BRAKE'));pedalDraw(L.gas,pedal.gas,'#4fc47a',T('وقود','GAS'));
  // محرك مقطوع
  const c=CARS[save.car].s,ex=256,ey=L.top+10,ew=150;box([ex,ey,ew,138],'#141a2a');text(`${c.cyl} CYL`,ex+ew/2,ey+14,10,'#8a93a8');
- const step=(ew-14)/c.cyl,phase=car.spin*.2+clock*(car.rpm/400);
- for(let i=0;i<c.cyl;i++){const x=ex+7+i*step,p=(Math.sin((car.on?phase:1)+i*6.283*(i%2?.5:.25))+1)/2,y=ey+32+p*34,hot=car.on&&p<.15;
-  g.fillStyle=hot?'#ff8a2a':'#0a0d16';g.fillRect(x+1,ey+22,step-3,y-ey-22);g.strokeStyle='#8a93a8';g.lineWidth=3;g.beginPath();g.moveTo(x+step/2,y+8);g.lineTo(x+step/2+Math.cos(phase+i*2)*4,ey+122);g.stroke();
-  rr(g,x+1,y,step-3,15,3,car.temp>115?'#e2564b':'#d7a48c')}
+ engineDraw(g,ex+5,ey,ew-10,c.cyl);
  box(L.nitro,car.boost>0?'#ff8a2a':car.n2o>=1?'#2f86d8':'#1b2c48','#8fd3ee');if(car.n2o<1&&car.boost<=0){g.fillStyle='#2f86d866';g.fillRect(L.nitro[0]+4,L.nitro[1]+4,142*car.n2o,28)}text('N₂O',L.nitro[0]+75,L.nitro[1]+24,15);
  const dx=(416+W-562)/2,span=W-562-416,R=Math.min(62,span/2-4);
  dial(dx,L.top+R+10,R,car.rpm/8000,'RPM ×1000',Math.round(car.rpm));
- const sm=Math.min(24,span/7);dial(dx-sm*2.5,H-42,sm,(car.temp-30)/110,T('الماء','WATER'),Math.round(car.temp)+'°');const tz=turboSize(),bar=car.tb*(.6+tz*.6);dial(dx,H-42,sm,bar/1.8,tz?'TURBO bar':T('دون تيربو','NO TURBO'),tz?bar.toFixed(2):'—');dial(dx+sm*2.5,H-42,sm,car.dmg,T('ضرر','DMG'),Math.round(car.dmg*100)+'%');
+ const sm=Math.min(24,span/7);dial(dx-sm*2.5,H-42,sm,(car.temp-30)/110,T('الماء','WATER'),Math.round(car.temp)+'°');const tz=turboSize(),bar=car.tb*(.6+tz*.6);dial(dx,H-42,sm,bar/1.8,tz?'TURBO bar':T('دون تيربو','NO TURBO'),tz?bar.toFixed(2):'—');const dm=Math.min(1,car.dmg+bodyDmg());dial(dx+sm*2.5,H-42,sm,dm,T('ضرر','DMG'),Math.round(dm*100)+'%');
  // غيار H
  const s=L.shift,{xs,ys}=gates(s);box(s,'#111726');g.strokeStyle='#2c354d';g.lineWidth=10;g.lineCap='round';g.beginPath();g.moveTo(xs[0],ys[1]);g.lineTo(xs[3],ys[1]);
  for(let i=0;i<4;i++){g.moveTo(xs[i],i<3?ys[0]:ys[1]);g.lineTo(xs[i],ys[2])}g.stroke();g.lineCap='butt';
@@ -388,12 +419,12 @@ function world(){
   if(t.me){const idle=car.on?Math.sin(clock*55)*(car.v<1?.35+car.rpm/9000:.2):0,twist=car.on&&!car.gear?pedal.gas*3:0;
    if(!(car.hit>0&&Math.floor(car.hit*10)%2))drawCar(g,me,base,k,save.car,{spin:car.spin,rear:car.rear,wR:car.R.wy||0,wF:car.F.wy||0,dyR:car.R.y+idle+twist+sag(),dyF:car.F.y+idle-twist+sag(),lights:car.on||flash,noBeam:true,brake:pedal.brake>0,hue:m.hue,rim:m.rim,blur:car.v>22});
    const ex=me-half+2,ey=base-14+car.R.y;
-   if(car.on&&Math.random()<.25+pedal.gas*.4)puff(ex,ey,car.dmg>.6?'40,40,45':'190,195,205',-40-car.v*20,-10,3,.6);
+   if(car.on&&Math.random()<.25+pedal.gas*.4)puff(ex,ey,car.dmg+bodyDmg()>.6?'40,40,45':'190,195,205',-40-car.v*20,-10,3,.6);
    if(car.flame>0||car.boost>0){const c=car.boost>0?'#4ac8ff':'#ff8a2a';g.fillStyle=c;g.beginPath();g.moveTo(ex,ey-5);g.lineTo(ex-30-Math.random()*26,ey);g.lineTo(ex,ey+5);g.fill();g.fillStyle='#fff';g.beginPath();g.moveTo(ex,ey-2);g.lineTo(ex-14,ey);g.lineTo(ex,ey+2);g.fill()}
    const dirt=R===ROADS[0]?null:R===ROADS[1]?'96,66,42':R===ROADS[3]?'214,172,100':'160,140,110';
    if(car.ws>0)for(let i=0;i<3;i++)puff(rx-8,base-6,dirt||'225,228,235',-60-Math.random()*120-car.v*8,-20-Math.random()*50,6,1.1);
    else if(dirt&&car.v>5&&Math.random()<car.v/40)puff(rx-12,base-4,dirt,-50-car.v*14,-20-Math.random()*40,4,.7);
-   if(car.temp>112||car.dmg>.6)puff(me+half-25,base-C.h*k*.65,car.broken?'50,50,55':'220,224,232',-20-car.v*10,-50,5,1.3)}
+   if(car.temp>112||car.dmg+bodyDmg()>.6)puff(me+half-25,base-C.h*k*.65,car.broken?'50,50,55':'220,224,232',-20-car.v*10,-50,5,1.3)}
   else drawCar(g,t.x,base-R.h(px+t.x-me),k,t.j,{spin:t.d*3,lights:true,noBeam:true,blur:t.v>18})}
  const dt=paused?0:1/60;parts=parts.filter(p=>(p.life-=dt)>0);for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;g.fillStyle=`rgba(${p.col},${.45*p.life/p.max})`;g.beginPath();g.arc(p.x,p.y,p.size+(p.max-p.life)*16,0,7);g.fill()}
  if(mode==='race'){const fx=me+(race.len-car.d)*24;if(fx<W+40)for(let i=0;i<12;i++){g.fillStyle=i%2?'#fff':'#111';g.fillRect(fx+(i%2)*10,ry+i*rh/12,10,rh/12)}}
