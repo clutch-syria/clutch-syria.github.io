@@ -1,0 +1,29 @@
+name: APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Copy game files into the app
+        run: |
+          www=android/app/src/main/assets/www
+          mkdir -p $www
+          cp -r index.html style.css *.js cars icon-192.png icon-512.png manifest.json $www/
+      - name: Build
+        run: cd android && gradle assembleRelease --no-daemon
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk clutch-syria.apk
+          gh release create "v1.${GITHUB_RUN_NUMBER}" clutch-syria.apk --title "Clutch Syria 1.${GITHUB_RUN_NUMBER}" --notes "APK" --latest

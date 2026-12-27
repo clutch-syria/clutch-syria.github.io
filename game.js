@@ -494,4 +494,8 @@ function loop(now){watchSpeed(now-last);const dt=Math.min(.05,(now-last)/1000||0
   pops=pops.filter(p=>(p.life-=dt)>0);pops.forEach((p,i)=>{g.globalAlpha=Math.min(1,p.life);text(p.t,W*.3,H*.3-(1.4-p.life)*40-i*24,22,p.col);g.globalAlpha=1})}else menuScene();
  sound(dt);requestAnimationFrame(loop)}
 resize();home();requestAnimationFrame(loop);
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+// داخل تطبيق أندرويد الملفات مضمّنة، فلا حاجة لعامل الخدمة
+const inApp=location.hostname==='appassets.androidplatform.net';
+window.appBack=()=>{if(state==='play'){if(!paused)pauseMenu();else home();return true}if(mode!==null||!menuEl.classList.contains('home')){home();return true}return false};
+window.appPause=()=>{if(state==='play'&&!paused)pauseMenu();store();if(ac)ac.suspend()};
+if(!inApp&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
