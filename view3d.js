@@ -173,7 +173,9 @@ function cockpit(R,rain){
  if(S.kind==='truck')for(let n=0;n<10;n++){const x=cx-366+(n%5)*20;rr(g,x,top+92+(n>4?26:0),15,20,3,'#23262f','#666e80',1);g.fillStyle=hash(n+save.car)<.4?S.accent:'#444';g.fillRect(x+4,top+96+(n>4?26:0),7,3)}
  rr(g,cx+178,top+92,100,46,6,S.screen?'#06121f':'#2a1d10','#8a93a8',2);text(S.screen?`${(car.d/1000).toFixed(2)} km`:'FM 98.5',cx+228,top+112,13,S.screen?S.accent:'#ffb54a');text(rain?'🌧':SK.dark>.25?'🌙':'☀️',cx+228,top+132,13);
  g.restore();
- steeringWheel(S,cx,H+8+shakeY*.5,truck?168:148)}
+ const dt=paused?0:clamp(clock-animClock,0,.05);animClock=clock;
+ const WR=truck?164:150,wy=H+8+shakeY*.5;
+ hangingCharm(cx+96,128,dt);steeringWheel(S,cx,wy,WR);handsDraw=()=>driverHands(cx,wy,WR,dt)}
 function steeringWheel(S,x,y,R){
  g.save();g.translate(x,y);g.rotate(dragSteer!==null?wheelAng:car.steer*maxAng());
  const ring=(r0,flat)=>{g.beginPath();if(flat){g.arc(0,0,r0,Math.PI*.78,Math.PI*2.22);g.closePath()}else g.arc(0,0,r0,0,7)};
@@ -193,6 +195,34 @@ function padWheel(){const{x,y,r}=touchWheel(),S=cabinStyle(save.car),on=dragStee
  g.strokeStyle=S.accent;g.lineWidth=13;g.beginPath();g.arc(0,0,r-9,-Math.PI/2-.1,-Math.PI/2+.1);g.stroke();
  g.fillStyle='#2a2f3d';g.beginPath();g.arc(0,0,19,0,7);g.fill();g.strokeStyle=S.accent;g.lineWidth=2;g.stroke();g.restore();
  text(heavy()?T('ثقيل','HEAVY'):T('خفيف','LIGHT'),x,y+5,11,'#cfe9ff')}
+// ---------- يدا السائق على المقود، واليمنى تنزل لناقل الحركة عند التبديل ----------
+let handsDraw=()=>{},shiftAnim=0,lastGear=0,animClock=0,charm=0,charmV=0;
+function driverHands(cx,cy,R,dt){
+ if(car.gear!==lastGear){lastGear=car.gear;if(!save.auto)shiftAnim=.55}
+ shiftAnim=Math.max(0,shiftAnim-dt);
+ const rot=clamp(dragSteer!==null?wheelAng:car.steer*maxAng(),-.45,.45),skin='#c98d63',dark='#8f5c3d';
+ for(const s of [-1,1]){const a=-Math.PI/2+s*1.01+rot;let hx=cx+Math.cos(a)*R,hy=cy+Math.sin(a)*R,away=0;
+  if(s>0&&shiftAnim>0){away=Math.sin((1-shiftAnim/.55)*Math.PI);hx+=(W*.605-hx)*away;hy+=(H-6-hy)*away}
+  const sx=cx+s*285,sy=H+85,ex=sx+(hx-sx)*.52+s*26,ey=sy+(hy-sy)*.52+18;
+  g.lineCap='round';
+  // الكمّ ثم الساعد
+  g.strokeStyle='#1d2a44';g.lineWidth=62;g.beginPath();g.moveTo(sx,sy);g.lineTo(ex,ey);g.stroke();
+  g.strokeStyle='#2c3f66';g.lineWidth=38;g.beginPath();g.moveTo(sx-s*5,sy-5);g.lineTo(ex-s*3,ey-4);g.stroke();
+  g.strokeStyle=dark;g.lineWidth=36;g.beginPath();g.moveTo(ex,ey);g.lineTo(hx,hy);g.stroke();
+  g.strokeStyle=skin;g.lineWidth=28;g.beginPath();g.moveTo(ex,ey);g.lineTo(hx,hy);g.stroke();
+  if(s<0){const wx=hx+(ex-hx)*.3,wy=hy+(ey-hy)*.3;g.save();g.translate(wx,wy);g.rotate(Math.atan2(ey-hy,ex-hx));rr(g,-7,-19,14,38,4,'#15171d');rr(g,-10,-10,20,20,7,'#0b1c2c','#c9ced8',2);g.restore()}
+  // الكف والأصابع تلتف حول الإطار
+  g.save();g.translate(hx,hy);g.rotate(away>.5?0:a+Math.PI/2);
+  g.fillStyle=skin;g.strokeStyle=dark;g.lineWidth=2;g.beginPath();g.ellipse(0,3,25,19,0,0,7);g.fill();g.stroke();
+  for(let n=0;n<4;n++){rr(g,-23+n*11.5,-19,10.5,27,5,skin,dark,1.5);g.fillStyle='#e9bb99';g.fillRect(-21+n*11.5,-16,6,5)}
+  g.save();g.translate(-s*20,12);g.rotate(s*.75);rr(g,-7,-9,14,28,7,skin,dark,1.5);g.restore();g.restore()}
+ g.lineCap='butt'}
+function hangingCharm(x,y,dt){
+ charmV+=((-car.roll*5-charm)*42-charmV*1.7)*dt;charm+=charmV*dt;
+ g.save();g.translate(x,y);g.rotate(charm+(car.v>1?Math.sin(clock*7)*.015*Math.min(1,car.v/20):0));
+ g.strokeStyle='#d8dbe2';g.lineWidth=1.5;g.beginPath();g.moveTo(0,0);g.lineTo(0,34);g.stroke();
+ g.fillStyle='#1f9d5a';for(let n=0;n<3;n++){g.beginPath();g.moveTo(0,32+n*9);g.lineTo(-10-n*4,48+n*9);g.lineTo(10+n*4,48+n*9);g.fill()}
+ g.fillStyle='#6b4a2c';g.fillRect(-3,66,6,8);g.restore()}
 let wipers=false,hazard=false;
 const wipeAng=()=>(1-Math.cos(clock*4.2))/2*2.2+.25;
 
@@ -229,7 +259,7 @@ function askMotion(){const D=window.DeviceMotionEvent;if(D&&D.requestPermission)
 // ---------- الدركسون باللمس: يلتف بزاوية الإصبع حول مركزه ----------
 let dragSteer=null,wheelAng=0,dragA=0,dragC=null;
 const heavy=()=>!!save.heavy,maxAng=()=>heavy()?2.7:1.6;
-const touchWheel=()=>({x:208,y:H-74,r:72});
+const touchWheel=()=>({x:208,y:H-74,r:72}),useWheel=()=>save.wheelCtl!==false;
 function grabWheel(x,y,cx,cy){dragC=[cx,cy];dragA=Math.atan2(y-cy,x-cx);wheelAng=car.steer*maxAng();dragSteer=car.steer}
 function turnWheel(x,y){if(!dragC)return;const dx=x-dragC[0],dy=y-dragC[1],a=Math.atan2(dy,dx);let da=a-dragA;da-=Math.round(da/6.2832)*6.2832;dragA=a;
  if(Math.hypot(dx,dy)<14)return;wheelAng=clamp(wheelAng+da,-maxAng(),maxAng());dragSteer=wheelAng/maxAng()}
@@ -258,8 +288,14 @@ function steer(dt){
  // اتجاه مقدمة السيارة، ومع التزحيط يسبق الذيل
  const yaw=clamp((car.vl*.045+target*.025)*(car.gear<0?-1:1)+(target-car.vl)*.07*car.slide,-.3,.3);car.yaw+=(yaw-car.yaw)*Math.min(1,dt*9);
  if(car.slide>.2)car.v*=1-dt*.05*car.slide;
+ driftScore(dt);
  if(car.v>8&&(car.lane<-.28||car.lane>3.28)){car.v*=1-dt*.35;shake=Math.max(shake,.12)}}
+function driftScore(dt){
+ car.driftWait=Math.max(0,(car.driftWait||0)-dt);
+ if(mode!=='open'||car.lane<-.28||car.lane>3.28){car.drift=0;return}
+ if(car.slide>.2&&!car.driftWait)car.drift=(car.drift||0)+dt*Math.abs(car.v)*car.slide*7;
+ else if(car.slide<.08&&car.drift>0){const n=Math.min(150,Math.round(car.drift));car.drift=0;if(n>=8){save.money+=n;store();car.driftWait=4;say(T('تزحيط رائع! +$','Nice slide! +$')+n,1.8)}}}
 const keyS={};
 addEventListener('keydown',e=>keyS[e.key]=true);addEventListener('keyup',e=>keyS[e.key]=false);
 function nextView(){const v=['side','chase','cockpit'];save.view=v[(v.indexOf(view())+1)%3];store();askMotion();if(car){car.lane=clamp(Math.round(car.ly),0,3);car.steer=car.vl=car.roll=car.rv=car.yaw=car.slide=0;dropWheel();parts=[]}
- say({side:T('المنظر الجانبي','Side view'),chase:T('خلف السيارة — أمِل الهاتف للتوجيه','Chase view — tilt to steer'),cockpit:T('من داخل السيارة — أمِل الهاتف أو اسحب المقود','Cockpit — tilt or drag the wheel')}[view()],2.5)}
+ say({side:T('المنظر الجانبي','Side view'),chase:T('خلف السيارة — أمِل الهاتف للتوجيه','Chase view — tilt to steer'),cockpit:T('من داخل السيارة — أمِل الهاتف أو لُفّ المقود الجانبي','Cockpit — tilt or turn the side wheel')}[view()],2.5)}
