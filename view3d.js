@@ -20,10 +20,10 @@ const shadeRGB=(c,f)=>`rgb(${c.map(v=>Math.round(f>0?v+(255-v)*f:v*(1+f))).join(
 const carDims=i=>{const C=CARS[i];return{w:C.h>55?2.5:C.h>44?2:1.82,h:clamp(C.h*.041,1.25,3.3),big:C.h>55}};
 function rearCar(g,x,y,m,i,o={}){
  const C=CARS[i],D=carDims(i),w=D.w*m,h=D.h*m,col=carColor(i,o.hue),style=i%4;
- g.save();g.translate(x,y);if(o.roll)g.rotate(o.roll);
+ g.save();g.translate(x,y);
  const sh=g.createRadialGradient(0,0,0,0,0,w*.7);sh.addColorStop(0,'rgba(0,0,0,.7)');sh.addColorStop(1,'rgba(0,0,0,0)');g.save();g.scale(1,.18);g.fillStyle=sh;g.fillRect(-w,-w,w*2,w*2);g.restore();
  for(const s of [-1,1]){rr(g,s*w*.47-w*.1,-h*.2,w*.2,h*.2,w*.04,'#0d0e12');g.fillStyle='#2a2d36';g.fillRect(s*w*.47-w*.07,-h*.04,w*.14,h*.02)}
- const bob=o.bob||0;g.translate(0,bob);
+ g.translate(0,o.bob||0);if(o.roll){g.translate(0,-h*.22);g.rotate(o.roll);g.translate(0,h*.22)}
  const paint=(y0,y1)=>{const q=g.createLinearGradient(0,y0,0,y1);q.addColorStop(0,shadeRGB(col,.35));q.addColorStop(.35,shadeRGB(col,0));q.addColorStop(1,shadeRGB(col,-.45));return q};
  const glass=(y0,y1)=>{const q=g.createLinearGradient(0,y0,0,y1);q.addColorStop(0,'#8fb4d8');q.addColorStop(.5,'#2a3d5c');q.addColorStop(1,'#0e1626');return q};
  const poly=(fill,...p)=>{g.fillStyle=fill;g.beginPath();for(let k=0;k<p.length;k+=2)g.lineTo(p[k],p[k+1]);g.closePath();g.fill()};
@@ -57,7 +57,7 @@ function rearCar(g,x,y,m,i,o={}){
 // ---------- الإسقاط ----------
 function camera3D(){const cock=view()==='cockpit';
  return{cock,cx:W/2,hy:cock?H*.385:H*.345,f:W*(cock?.56:.6),ch:cock?1.45:2.5,zp:cock?.2:6.4,
-  x:laneX(car.ly)+(cock?-.38:0)}}
+  x:laneX(car.ly)+(cock?-.38:0),yaw:cock?car.yaw:0}}
 function bendTable(d){const t=[];let dx=0,off=0;for(let z=0;z<=230;z+=2){t.push(off);dx+=curveAt(d+z/ZS)*.0042;off+=dx}return z=>{const k=clamp(z/2,0,t.length-1.001),n=k|0;return t[n]+(t[n+1]-t[n])*(k-n)}}
 const proj=(C,B,x,z,y=0)=>{z=Math.max(z,.6);const s=C.f/z;return[C.cx+(x+B(z)-C.x)*s,C.hy+(C.ch-y)*s,s]};
 
@@ -98,13 +98,20 @@ function objects3D(C,B,R,rain){
   if(z>2&&z<180&&CARS[G.car])list.push({z,x:laneX(3),draw:p=>{g.save();g.globalAlpha=.4;rearCar(g,p[0],p[1],p[2],G.car);g.restore();text('👻',p[0],p[1]-p[2]*2.2,Math.max(9,p[2]*.6))}})}
  const gate=(dist,label,col)=>{const z=(dist-car.d)*ZS+C.zp;if(z>1.5&&z<200)list.push({z,x:0,draw:p=>{const m=p[2],w=E*m+m;g.fillStyle='#d8dbe2';g.fillRect(p[0]-w,p[1]-m*5.2,m*.3,m*5.2);g.fillRect(p[0]+w-m*.3,p[1]-m*5.2,m*.3,m*5.2);g.fillStyle=col;g.fillRect(p[0]-w,p[1]-m*5.2,w*2,m*1.1);text(label,p[0],p[1]-m*4.35,Math.max(7,m*.85),'#111')}})};
  if(mode==='race')gate(race.len,T('النهاية','FINISH'),'#f2f2f2');if(mode==='story')gate(mission.next,T('محطة','STOP'),'#ffc21a');
- if(!C.cock)list.push({z:C.zp,x:laneX(car.ly),me:1,draw:p=>{const m=mods(save.car),o={hue:m.hue,brake:pedal.brake>0,roll:-car.steer*.035-curveAt(car.d)*Math.min(1,car.v/25)*.04,bob:(car.F.y+car.R.y)*.5*p[2]/55+(car.on&&car.v<1?Math.sin(clock*55)*.6:0)},f=()=>rearCar(g,p[0],p[1],p[2],save.car,o);wet(p,0,f);f();smoke3D(p,p[2])}});
+ if(!C.cock)list.push({z:C.zp,x:laneX(car.ly),me:1,draw:p=>{const m=mods(save.car),o={hue:m.hue,brake:pedal.brake>0,roll:car.roll,bob:(car.F.y+car.R.y)*.5*p[2]/55+(car.on&&car.v<1?Math.sin(clock*55)*.6:0)},f=()=>{carSide(C,B,m.hue,car.roll);rearCar(g,p[0],p[1],p[2],save.car,o)};wet(p,0,f);f();smoke3D(p,p[2])}});
  list.sort((a,b)=>b.z-a.z);for(const o of list)o.draw(proj(C,B,o.x,o.z))}
 
+function carSide(C,B,hue,roll){const yaw=car.yaw;if(Math.abs(yaw)<.015)return;
+ const D=carDims(save.car),x=laneX(car.ly),s=yaw>0?-1:1,len=D.big?6:4.2,col=carColor(save.car,hue),lean=roll*D.h*.7;
+ const P=(dx,z,y)=>proj(C,B,x+dx+(y>.5?lean:0),z,y),rx=s*D.w*.46,fx=rx+Math.sin(yaw)*len,z1=C.zp+len*Math.cos(yaw);
+ const face=(fill,...pts)=>{g.fillStyle=fill;g.beginPath();for(const q of pts)g.lineTo(q[0],q[1]);g.closePath();g.fill()};
+ for(const [a,z] of [[fx,z1-.8]]){const q=P(a,z,.32);g.fillStyle='#0d0e12';g.beginPath();g.ellipse(q[0],q[1],q[2]*.16,q[2]*.32,0,0,7);g.fill()}
+ face(shadeRGB(col,-.3),P(rx,C.zp,.3),P(fx,z1,.3),P(fx,z1,D.h*.55),P(rx,C.zp,D.h*.57));
+ face('#1c2a44',P(rx*.85,C.zp,D.h*.6),P(fx-rx*.2,z1-len*.3,D.h*.6),P(fx-rx*.35,z1-len*.45,D.h*.93),P(rx*.65,C.zp,D.h*.95))}
 // دخان وعوادم خلف السيارة: يندفع مع اتجاه الحركة، للأمام عند الرجوع
 function smoke3D(p,m){
  const back=car.gear<0?-1:1,R=roadNow(),dirt=R===ROADS[0]?null:R===ROADS[1]?'96,66,42':R===ROADS[3]?'214,172,100':'160,140,110',{w,h}=carDims(save.car);
- if((car.ws>0||car.burn||dirt&&car.v>6&&Math.random()<.4)&&!paused)for(const s of [-1,1])puff(p[0]+s*w*.45*m,p[1]-6,dirt||'222,226,234',s*(20+Math.random()*60),back>0?10+Math.random()*50:-40-Math.random()*60,car.ws>0?7:4,car.ws>0?1:.6);
+ if((car.slide>.25||car.ws>0||car.burn||dirt&&car.v>6&&Math.random()<.4)&&!paused)for(const s of [-1,1])puff(p[0]+s*w*.45*m,p[1]-6,dirt||'222,226,234',s*(20+Math.random()*60)-car.vl*40,back>0?10+Math.random()*50:-40-Math.random()*60,car.ws>0?7:4,car.ws>0?1:.6);
  if(car.on&&Math.random()<.15+pedal.gas*.3)puff(p[0]-w*.3*m,p[1]-h*.15*m,car.dmg+bodyDmg()>.6?'40,40,45':'185,190,200',-10,back*14,3,.5);
  if(car.flame>0||car.boost>0){const x=p[0]-w*.3*m,y=p[1]-h*.15*m,r=m*(.1+Math.random()*.08);g.fillStyle=car.boost>0?'#4ac8ff':'#ff8a2a';g.beginPath();g.ellipse(x,y+r*.6,r,r*1.5,0,0,7);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(x,y,r*.5,0,7);g.fill()}
  if(car.temp>112||car.dmg+bodyDmg()>.6)puff(p[0],p[1]-h*m*.8,car.broken?'50,50,55':'220,224,232',(Math.random()-.5)*40,-60,8,1.2)}
@@ -168,7 +175,7 @@ function cockpit(R,rain){
  g.restore();
  steeringWheel(S,cx,H+8+shakeY*.5,truck?168:148)}
 function steeringWheel(S,x,y,R){
- g.save();g.translate(x,y);g.rotate(car.steer*1.9);
+ g.save();g.translate(x,y);g.rotate(dragSteer!==null?wheelAng:car.steer*maxAng());
  const ring=(r0,flat)=>{g.beginPath();if(flat){g.arc(0,0,r0,Math.PI*.78,Math.PI*2.22);g.closePath()}else g.arc(0,0,r0,0,7)};
  g.strokeStyle='#aab3c8';g.lineWidth=29;ring(R,S.flat);g.stroke();g.strokeStyle='#000a';g.lineWidth=26;ring(R,S.flat);g.stroke();g.strokeStyle=S.rim;g.lineWidth=24;ring(R,S.flat);g.stroke();
  g.strokeStyle='#ffffff26';g.lineWidth=5;ring(R+6,S.flat);g.stroke();
@@ -179,6 +186,13 @@ function steeringWheel(S,x,y,R){
  for(let n=0;n<S.buttons;n++){const s=n&1?1:-1,k=n>>1,bx=s*(50+(k%3)*22),by=-34+(k/3|0)*17;g.fillStyle='#0b0c10';g.beginPath();g.arc(bx,by,8,0,7);g.fill();g.fillStyle=n<2?S.accent:'#aab';g.beginPath();g.arc(bx,by,3.2,0,7);g.fill()}
  const hub=g.createRadialGradient(-10,-12,4,0,0,44);hub.addColorStop(0,'#4a5162');hub.addColorStop(1,'#11131a');g.fillStyle=hub;g.beginPath();g.arc(0,0,42,0,7);g.fill();g.strokeStyle=S.accent;g.lineWidth=2.5;g.stroke();text('📯',0,-14,17);
  g.restore()}
+function padWheel(){const{x,y,r}=touchWheel(),S=cabinStyle(save.car),on=dragSteer!==null;
+ g.save();g.translate(x,y);g.fillStyle=on?'#0b0e1799':'#0b0e1766';g.beginPath();g.arc(0,0,r+4,0,7);g.fill();g.rotate(on?wheelAng:car.steer*maxAng());
+ g.strokeStyle='#c3cbe0';g.lineWidth=17;g.beginPath();g.arc(0,0,r-9,0,7);g.stroke();g.strokeStyle=S.rim;g.lineWidth=13;g.stroke();
+ g.strokeStyle='#9aa4bd';g.lineWidth=10;g.beginPath();for(const a of [0,Math.PI,Math.PI/2]){g.moveTo(0,0);g.lineTo(Math.cos(a)*(r-14),Math.sin(a)*(r-14))}g.stroke();
+ g.strokeStyle=S.accent;g.lineWidth=13;g.beginPath();g.arc(0,0,r-9,-Math.PI/2-.1,-Math.PI/2+.1);g.stroke();
+ g.fillStyle='#2a2f3d';g.beginPath();g.arc(0,0,19,0,7);g.fill();g.strokeStyle=S.accent;g.lineWidth=2;g.stroke();g.restore();
+ text(heavy()?T('ثقيل','HEAVY'):T('خفيف','LIGHT'),x,y+5,11,'#cfe9ff')}
 let wipers=false,hazard=false;
 const wipeAng=()=>(1-Math.cos(clock*4.2))/2*2.2+.25;
 
@@ -187,13 +201,15 @@ function world3D(){
  const R=roadNow(),rain=mode==='open'&&rainNow(),C=camera3D(),B=bendTable(car.d);
  SK=skyAt(phaseNow(clock+(save.played||0)));
  heading+=curveAt(car.d)*car.v*(paused?0:1/60);
- scenery(g,W,H,C.hy,heading*9+car.d*.6,R);
+ g.save();if(C.cock){C.cx-=C.f*C.yaw*.6;g.translate(W/2,C.hy);g.rotate(-car.roll*.8);g.scale(1.08,1.08);g.translate(-W/2,-C.hy)}
+ scenery(g,W,H,C.hy,heading*9+car.d*.6+C.yaw*420,R);
  road3D(C,B,R,rain);
  if(SK.dark>0){g.fillStyle=`rgba(3,6,24,${SK.dark*.55})`;g.fillRect(0,0,W,H)}
  // أضواء سيارتك على الطريق
  if((car.on||car.high)&&SK.dark>.1){g.save();g.globalCompositeOperation='lighter';const far=car.high?60:28,a=proj(C,B,laneX(car.ly)-1.2,C.zp+1),b=proj(C,B,laneX(car.ly)+1.2,C.zp+1),c=proj(C,B,laneX(car.ly)+(car.high?6:4),C.zp+far),e=proj(C,B,laneX(car.ly)-(car.high?6:4),C.zp+far);
   const q=g.createLinearGradient(0,a[1],0,c[1]);q.addColorStop(0,`rgba(255,238,180,${SK.dark*.75})`);q.addColorStop(1,'rgba(255,238,180,0)');g.fillStyle=q;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.lineTo(c[0],c[1]);g.lineTo(e[0],e[1]);g.fill();g.restore()}
  objects3D(C,B,R,rain);
+ g.restore();
  drawParts();
  if(rain){g.strokeStyle='#bcd6ff66';g.lineWidth=1.5;g.beginPath();for(let i=0;i<150;i++){const x=hash(i)*W,y=(hash(i+7)*H+clock*800*(.7+hash(i+3)))%H,sk=(x-C.cx)*Math.min(.12,car.v*.003);g.moveTo(x,y);g.lineTo(x+sk*.15-3,y+15+car.v*.4)}g.stroke()}
  cinema(g,W,H*.75,paused?0:car.v,car.boost);
@@ -210,17 +226,40 @@ addEventListener('devicemotion',e=>{const a=e.accelerationIncludingGravity;if(!a
  let v=ang===270||ang===-90?-a.y:ang===90?a.y:rot?a.y:a.x*-1;
  if(save.tiltInv)v=-v;const n=clamp(v/3.6,-1,1);tilt+=((Math.abs(n)<.07?0:n)-tilt)*.25});
 function askMotion(){const D=window.DeviceMotionEvent;if(D&&D.requestPermission)D.requestPermission().catch(()=>{})}
-let dragSteer=null;
+// ---------- الدركسون باللمس: يلتف بزاوية الإصبع حول مركزه ----------
+let dragSteer=null,wheelAng=0,dragA=0,dragC=null;
+const heavy=()=>!!save.heavy,maxAng=()=>heavy()?2.7:1.6;
+const touchWheel=()=>({x:208,y:H-74,r:72});
+function grabWheel(x,y,cx,cy){dragC=[cx,cy];dragA=Math.atan2(y-cy,x-cx);wheelAng=car.steer*maxAng();dragSteer=car.steer}
+function turnWheel(x,y){if(!dragC)return;const dx=x-dragC[0],dy=y-dragC[1],a=Math.atan2(dy,dx);let da=a-dragA;da-=Math.round(da/6.2832)*6.2832;dragA=a;
+ if(Math.hypot(dx,dy)<14)return;wheelAng=clamp(wheelAng+da,-maxAng(),maxAng());dragSteer=wheelAng/maxAng()}
+function dropWheel(){dragSteer=null;dragC=null}
+
+// ---------- التوجيه والتزحيط وميلان الهيكل ----------
 function steer(dt){
- if(!is3D()){car.steer=0;if(!Number.isInteger(car.lane))car.lane=clamp(Math.round(car.lane),0,3);return}
+ if(!is3D()){car.steer=car.vl=car.roll=car.rv=car.yaw=car.slide=0;if(!Number.isInteger(car.lane))car.lane=clamp(Math.round(car.lane),0,3);return}
  const vals=Object.values(held),btnS=(vals.includes('right')?1:0)-(vals.includes('left')?1:0),kb=(keyS.ArrowDown?1:0)-(keyS.ArrowUp?1:0);
  const want=clamp(dragSteer!==null?dragSteer:btnS||kb?btnS||kb:save.tilt!==false?tilt:0,-1,1);
- car.steer+=(want-car.steer)*Math.min(1,dt*(want?7:9));
- const sp=clamp(car.v/9,0,1)*(car.gear<0?-1:1);
- car.lane=clamp(car.lane+car.steer*sp*dt*(2.6-Math.min(1.1,car.v/60))-curveAt(car.d)*Math.min(1,car.v/40)**2*dt*.45,-.45,3.45);
+ // المقود الثقيل أبطأ في اللف والرجوع
+ const rs=heavy()?(want?3.4:2.8):(want?8:10);car.steer+=(want-car.steer)*Math.min(1,dt*rs);
+ const sp=clamp(car.v/9,0,1)*(car.gear<0?-1:1),rate=2.6-Math.min(1.1,car.v/60),target=car.steer*sp*rate;
+ // التماسك: يقل على الطين والمطر والسرعة العالية، فتنزلق السيارة عند عكس المقود بسرعة
+ const grip=roadNow().grip*(mode==='open'&&rainNow()?.6:1),ask=(target-car.vl)*9*grip/(1+Math.max(0,Math.abs(car.v)-15)/28),maxA=7.5*grip,acc=clamp(ask,-maxA,maxA);
+ const sliding=Math.abs(car.v)>13&&Math.abs(ask)>maxA?clamp((Math.abs(ask)-maxA)/maxA,0,1):0;
+ car.slide+=(sliding-car.slide)*Math.min(1,dt*(sliding>car.slide?14:2.5));
+ car.vl+=acc*dt;
+ const curve=curveAt(car.d)*Math.min(1,car.v/40)**2;
+ car.lane=clamp(car.lane+(car.vl-curve*.45)*dt,-.45,3.45);if(car.lane<=-.45||car.lane>=3.45)car.vl*=.5;
  car.ly=car.lane;
+ // الهيكل نابض: يميل عكس اللفة ثم يتأرجح ويستقر، وكلما كان المخمّد طريًّا مال أكثر
+ const soft=.55+mods(save.car).soft*.22,speed=Math.min(1,Math.abs(car.v)/18);
+ const lean=clamp(-(acc*.017+curve*.05)*soft*speed,-.15,.15);
+ car.rv+=((lean-car.roll)*85-car.rv*7.5)*dt;car.roll+=car.rv*dt;
+ // اتجاه مقدمة السيارة، ومع التزحيط يسبق الذيل
+ const yaw=clamp((car.vl*.045+target*.025)*(car.gear<0?-1:1)+(target-car.vl)*.07*car.slide,-.3,.3);car.yaw+=(yaw-car.yaw)*Math.min(1,dt*9);
+ if(car.slide>.2)car.v*=1-dt*.05*car.slide;
  if(car.v>8&&(car.lane<-.28||car.lane>3.28)){car.v*=1-dt*.35;shake=Math.max(shake,.12)}}
 const keyS={};
 addEventListener('keydown',e=>keyS[e.key]=true);addEventListener('keyup',e=>keyS[e.key]=false);
-function nextView(){const v=['side','chase','cockpit'];save.view=v[(v.indexOf(view())+1)%3];store();askMotion();if(car){car.lane=clamp(Math.round(car.ly),0,3);car.steer=0;parts=[]}
+function nextView(){const v=['side','chase','cockpit'];save.view=v[(v.indexOf(view())+1)%3];store();askMotion();if(car){car.lane=clamp(Math.round(car.ly),0,3);car.steer=car.vl=car.roll=car.rv=car.yaw=car.slide=0;dropWheel();parts=[]}
  say({side:T('المنظر الجانبي','Side view'),chase:T('خلف السيارة — أمِل الهاتف للتوجيه','Chase view — tilt to steer'),cockpit:T('من داخل السيارة — أمِل الهاتف أو اسحب المقود','Cockpit — tilt or drag the wheel')}[view()],2.5)}
