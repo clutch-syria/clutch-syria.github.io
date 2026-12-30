@@ -86,7 +86,7 @@ function drawCar(g,x,y,k,i,o={}){
  for(const wx of C.x){const px=(wx-w/2)*k;g.fillStyle='#0a0b0f';g.beginPath();g.arc(px,-r*k+bd(wx),(r+1.3)*k,Math.PI,Math.PI*2);g.fill()}
  C.x.forEach((wx,n)=>wheel(g,(wx-w/2)*k,-r*k+gy(wx),r*k,o.rim??0xd5d9e0,(n===C.x.length-1?o.spin:o.rear??o.spin)||0,C.x.length>2||r>9?6:5,o.blur));
  g.translate((x0-w/2)*k,dR);g.rotate(Math.atan2(dF-dR,(x1-x0)*k));g.translate(-x0*k,-h*k);
- g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(sprite(i,o.hue),0,0,w*k,h*k);
+ g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(typeof glossy==='function'?glossy(i,o.hue):sprite(i,o.hue),0,0,w*k,h*k);
  if(o.brake){g.fillStyle='#ff303066';g.beginPath();g.arc(2*k,(h-15)*k,7*k,0,7);g.fill();g.fillStyle='#ff2a2a';rr(g,1*k,(h-17)*k,2*k,4*k,k,'#ff2a2a')}
  g.restore()}
 

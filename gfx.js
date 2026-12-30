@@ -23,7 +23,7 @@ const phaseNow=clk=>(clk/DAY_LEN+.47)%1;
 const CACHE={};const once=(k,f)=>CACHE[k]||(CACHE[k]=f());
 const TILE=1600;
 // خط جبال متكرر بلا فواصل
-const ridgeY=(x,seed,jag)=>{const u=x/TILE*6.283;return Math.sin(u*2+seed)*.42+Math.sin(u*5+seed*2.3)*.27+Math.sin(u*11+seed*4.1)*.14*jag+Math.sin(u*23+seed*1.7)*.07*jag+Math.sin(u*47+seed)*.03*jag};
+const ridgeY=(x,seed,jag)=>{const a=terrain(seed,jag),u=((x/TILE%1)+1)%1*a.length,n=u|0;return a[n]+(a[(n+1)%a.length]-a[n])*(u-n)};
 function ridge(col,haze,seed,amp,jag,snow){const h=amp*2+60;return canvas(TILE,h,1.5,q=>{
  const y=x=>amp+10-ridgeY(x,seed,jag)*amp;
  const shape=()=>{q.beginPath();q.moveTo(0,h);for(let x=0;x<=TILE;x+=4)q.lineTo(x,y(x));q.lineTo(TILE,h);q.closePath()};
@@ -31,6 +31,8 @@ function ridge(col,haze,seed,amp,jag,snow){const h=amp*2+60;return canvas(TILE,h
  q.save();shape();q.clip();
  // سفوح مضيئة وأخرى في الظل
  for(let x=0;x<TILE;x+=4){const d=y(x+8)-y(x-8);q.fillStyle=d>0?`rgba(255,240,220,${Math.min(.13,d*.012)})`:`rgba(5,10,30,${Math.min(.2,-d*.018)})`;q.beginPath();q.moveTo(x,y(x));q.lineTo(x+5,y(x+4));q.lineTo(x-18,y(x)+70);q.lineTo(x-24,y(x)+70);q.fill()}
+ // أخاديد التعرية على السفوح
+ q.lineWidth=1.4;for(let i=0;i<46;i++){let x=hash(i*7+seed)*TILE,yy=y(x)+2;const len=14+hash(i+seed)*44;q.strokeStyle=i%3?'rgba(5,10,30,.16)':'rgba(255,240,220,.1)';q.beginPath();q.moveTo(x,yy);for(let t=0;t<len;t+=6){x+=(hash(i*31+t)-.5)*9;yy+=6;q.lineTo(x,yy)}q.stroke()}
  if(snow){q.fillStyle='#eef4ffd0';for(let x=0;x<TILE;x+=3){const d=amp*.62-y(x);if(d>0){q.fillRect(x,y(x),3.4,d*.55+hash(x)*6)}}}
  const f=q.createLinearGradient(0,h*.35,0,h);f.addColorStop(0,'rgba(0,0,0,0)');f.addColorStop(1,haze);q.fillStyle=f;q.fillRect(0,0,TILE,h);q.restore()})}
 function tiled(g,img,off,y,W,w=TILE){const h=img.height/1.5;let x=-(((off%w)+w)%w);for(;x<W;x+=w)g.drawImage(img,x,y,w+.6,h)}
@@ -73,6 +75,7 @@ function paintScene(g,W,H,ry,px,R){
  // الشمس نهارًا والقمر ليلًا
  {const p=S.p,day=p<.62||p>.95,u=day?((p+.05)%1)/.67:(p-.62)/.33,x=W*(.12+.76*u),y=ry-30-Math.sin(clamp(u,0,1)*3.14)*(ry-top-55);
   const halo=g.createRadialGradient(x,y,4,x,y,day?150:80);halo.addColorStop(0,day?'rgba(255,244,200,.85)':'rgba(200,215,255,.4)');halo.addColorStop(.2,day?'rgba(255,200,120,.3)':'rgba(160,185,255,.14)');halo.addColorStop(1,'rgba(255,200,120,0)');
+  SUN={x,y,day};
   g.fillStyle=halo;g.fillRect(x-150,y-150,300,300);g.fillStyle=day?'#fff8dc':'#e8eeff';g.beginPath();g.arc(x,y,day?17:14,0,7);g.fill();
   if(!day){g.fillStyle='#b9c3e0aa';for(const [a,b,r] of [[-4,-3,3.5],[5,2,2.6],[-1,6,2]]){g.beginPath();g.arc(x+a,y+b,r,0,7);g.fill()}}}
  // الغيوم
@@ -93,7 +96,7 @@ function paintScene(g,W,H,ry,px,R){
  tiled(g,m2,px*.14+900,ry-66,W);
  const gr=g.createLinearGradient(0,ry-28,0,ry+20);gr.addColorStop(0,tone(R.mid,0));gr.addColorStop(1,tone(R.mid,.0));g.fillStyle=gr;g.fillRect(0,ry-24,W,40);
  layer(px*.4,R.deco==='cactus'?170:R.deco==='rock'?110:54,W,(x,i)=>{const v=((i%3)+3)%3,img=once(R.deco+v,()=>deco(R.deco,v)),z=.55+hash(i)*.45;x+=hash(i+9)*30;const b=ry-4-hash(i+3)*12;
-  g.drawImage(img,x-40*z,b-92*z,80*z,96*z)});
+  swayDraw(g,img,x,b,80*z,96*z,i*1.3,R.deco)});
  // ضباب خفيف عند الأفق
  const fog=g.createLinearGradient(0,ry-70,0,ry);fog.addColorStop(0,'rgba(255,255,255,0)');fog.addColorStop(1,night>.5?'rgba(60,80,150,.16)':'rgba(255,230,200,.16)');g.fillStyle=fog;g.fillRect(0,ry-70,W,70)}
 

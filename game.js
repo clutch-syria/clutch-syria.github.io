@@ -142,7 +142,7 @@ function ignition(){if(car.on){car.on=false;return}
 
 // ---------- أنماط اللعب ----------
 const rainNow=()=>save.weather===2||(save.weather===0&&Math.floor(clock/70)%3===2);
-function begin(m){items=[];nextItem=60;nextKm=1000;pops=[];near=new Set();shake=0;marks=[];parts=[];mode=m;state='play';paused=false;clock=0;time=0;held={};traffic=[];foes=[];mission=null;race=null;car=newCar(m==='race');bumpSeed=Math.random()*1000|0;if(m!=='race'&&bodyDmg()>=1)car.broken=true;show(null)}
+function begin(m){items=[];nextItem=60;nextKm=1000;pops=[];near=new Set();shake=0;marks=[];parts=[];mode=m;state='play';paused=false;taxi=null;phoneOn=false;clock=0;time=0;held={};traffic=[];foes=[];mission=null;race=null;car=newCar(m==='race');bumpSeed=Math.random()*1000|0;if(m!=='race'&&bodyDmg()>=1)car.broken=true;show(null)}
 function startRace(len,n,done){
  restart=()=>startRace(len,n,done);
  begin('race');count=3.5;race={len,done,rec:[],ghost:(save.ghost||{})[len]};car.lane=car.ly=3;
@@ -182,6 +182,7 @@ function driveTick(dt){
  // أشياء تُجمع من الطريق
  if(car.d+200>nextItem){items.push({d:nextItem,lane:Math.random()*4|0,n2o:Math.random()<.25,gas:Math.random()<.14});nextItem+=55+Math.random()*70}
  items=items.filter(i=>{if(i.d<car.d-40)return false;if(Math.abs(i.d-car.d)<4&&i.lane===Math.round(car.ly)){if(i.gas){const m=mods(save.car);m.fuel=Math.min(1,fuel()+.25);pop(T('وقود +25%','Fuel +25%'),'#ffc24b')}else if(i.n2o){car.n2o=1;pop(T('نيترو ممتلئ!','Nitro full!'),'#4ac8ff')}else{save.money+=50;store();pop('+50 💵','#2ee68a')}click();buzz(20);return false}return true});
+ taxiTick(dt);
  if(car.d>=nextKm){save.money+=100;store();pop(T('مكافأة المسافة +100 💵','Distance bonus +100 💵'));nextKm+=1000}
  const kmh=Math.round(car.v*3.6);if(kmh>=100&&kmh>=(save.record||0)+10){save.record=kmh;store();pop(T('رقم قياسي: ','New record: ')+kmh+T(' كم/س',' km/h'),'#ff8ad8')}
  if(mode!=='story')return;const m=mission;
@@ -271,6 +272,7 @@ function settings(){show(()=>{title(T('الإعدادات','Settings'));const r=
  btn(T('الدقة: ','Quality: ')+QN[quality()],()=>{save.q=(quality()+1)%3;store();resize();settings()},r);
  btn(save.sound?T('الصوت: يعمل','Sound: on'):T('الصوت: متوقف','Sound: off'),()=>{save.sound=!save.sound;store();settings()},r);
  const r2=row(),sw=(key,def,ar,en,a,b)=>{const on=save[key]===undefined?def:save[key];btn(T(ar,en)+': '+(on?T(...a):T(...b)),()=>{save[key]=!on;store();settings()},r2)};
+ sw('fx',true,'التأثيرات العالية','High effects',['تعمل','on'],['متوقفة','off']);
  sw('vib',true,'الاهتزاز','Vibration',['يعمل','on'],['متوقف','off']);sw('shk',true,'ارتجاج الشاشة','Screen shake',['يعمل','on'],['متوقف','off']);
  sw('brakeStay',false,'المكابح','Brake',['تبقى مضغوطة','stays on'],['بالضغط المستمر','hold']);sw('hints',true,'تلميح القابض','Clutch hints',['يعمل','on'],['متوقف','off']);
  const r3=row();btn(T('الكاميرا: ','Camera: ')+({side:T('جانبية','Side'),chase:T('خلف السيارة','Chase'),cockpit:T('من الداخل','Cockpit')}[view()]),()=>{nextView();settings()},r3);
@@ -340,8 +342,8 @@ function layout(){const b=H-12,top=H-222,cx=W/2;
   clutch:[12,y,108,166],lUp:wc?[-999,0,0,0]:[132,H-106,72,84],lDn:wc?[-999,0,0,0]:[212,H-106,72,84],ctlB:[W-304,8,60,36],rUp:[-999,0,0,0],rDn:[-999,0,0,0],
   brake:[W-224,y,100,166],gas:[W-114,y,102,166],shift:[W-440,H-182,204,172],
   ign:[14,56,104,66],horn:[126,56,96,48],flash:[126,108,96,44],nitro:[132,H-152-wc,152,36],wiper:[132,H-196-wc,74,36],haz:[210,H-196-wc,74,36],
-  fuel:[cx-60,188,120,40],retry:[W-112,8,46,36],view:[W-168,8,48,36],tiltB:[W-236,8,60,36],pause:[W-58,8,46,36]}}
- return{top,view:[W-168,8,48,36],tiltB:[-999,0,0,0],ctlB:[-999,0,0,0],wiper:[-999,0,0,0],haz:[-999,0,0,0],
+  fuel:[cx-60,232,120,40],retry:[W-112,8,46,36],view:[W-168,8,48,36],tiltB:[W-236,8,60,36],phone:[14,174,104,90],pause:[W-58,8,46,36]}}
+ return{top,phone:[262,top+14,138,126],view:[W-168,8,48,36],tiltB:[-999,0,0,0],ctlB:[-999,0,0,0],wiper:[-999,0,0,0],haz:[-999,0,0,0],
   lUp:[12,top+8,92,100],lDn:[12,top+114,92,100],rUp:[W-104,top+8,92,100],rDn:[W-104,top+114,92,100],
   clutch:[116,top+12,128,188],brake:[W-552,top+12,112,188],shift:[W-430,top+6,200,208],gas:[W-222,top+12,106,188],
   ign:[14,56,104,66],fuel:[14,174,104,40],retry:[W-112,8,46,36],horn:[14,H-278,100,44],flash:[124,H-278,100,44],nitro:[256,b-44,150,36],pause:[W-58,8,46,36]}}
@@ -357,6 +359,7 @@ function moveKnob(h,x,y){if(!car)return;const {xs,ys}=gates(layout().shift),k=ca
 cv.addEventListener('pointerdown',ev=>{ev.preventDefault();goFull();audio();if(state!=='play'||paused)return;
  const [x,y]=toGame(ev),L=layout();cv.setPointerCapture(ev.pointerId);const hit=n=>inside(L[n],x,y);
  if(hit('view')){click();nextView();return}
+ if(hit('phone')){click();openPhone();return}
  if(L.d3){if(hit('ctlB')){save.wheelCtl=!useWheel();store();dropWheel();click();return}
   if(useWheel()){const t=touchWheel(),d=Math.hypot(x-t.x,y-t.y);
    if(d<22){save.heavy=!save.heavy;store();click();return}
@@ -386,7 +389,7 @@ const QN=['1080p','2K','4K'];
 const quality=()=>save.q===undefined?2:save.q;
 // إذا كان الهاتف لا يتحمل الدقة العالية تنزل درجة تلقائيًا
 let slow=0,frames=0;
-function watchSpeed(ms){if(state!=='play'||paused||quality()===0)return;frames++;if(ms>30)slow++;if(frames>=150){if(slow>90){save.q=quality()-1;store();resize()}frames=slow=0}}
+function watchSpeed(ms){if(state!=='play'||paused||quality()===0&&save.fx===false)return;frames++;if(ms>30)slow++;if(frames>=150){if(slow>90){if(quality()>0)save.q=quality()-1;else{save.fx=false;say(T('أوقفنا التأثيرات العالية لتبقى اللعبة سلسة','High effects turned off to keep it smooth'),4)}store();resize()}frames=slow=0}}
 function resize(){const w=innerWidth,h=innerHeight;rot=h>w;const sw=rot?h:w,sh=rot?w:h;
  K=Math.min(sh/540,sw/1100);W=sw/K;H=sh/K;stage.style.width=sw+'px';stage.style.height=sh+'px';stage.style.transform=rot?`translateX(${w}px) rotate(90deg)`:'none';
  menuEl.style.fontSize=Math.min(sh/24,sw/50)+'px';
@@ -467,9 +470,7 @@ function dashboard(){const L=layout(),cx=W/2;if(L.d3)return dashboard3D(L);{cons
  for(const [r,t] of [[L.lUp,'▲'],[L.rUp,'▲'],[L.lDn,'▼'],[L.rDn,'▼']]){box(r,'#3d86a8','#8fd3ee');text(t,r[0]+46,r[1]+60,28)}
  if(!save.auto)clutchDraw(L.clutch);
  pedalDraw(L.brake,pedal.brake,'#e2564b',T('المكابح','BRAKE'));pedalDraw(L.gas,pedal.gas,'#4fc47a',T('وقود','GAS'));
- // محرك مقطوع
- const c=CARS[save.car].s,ex=256,ey=L.top+10,ew=150;box([ex,ey,ew,138],'#141a2a');text(`${c.cyl} CYL`,ex+ew/2,ey+14,10,'#8a93a8');
- engineDraw(g,ex+5,ey,ew-10,c.cyl);
+ phoneButton(L.phone);
  box(L.nitro,car.boost>0?'#ff8a2a':car.n2o>=1?'#2f86d8':'#1b2c48','#8fd3ee');if(car.n2o<1&&car.boost<=0){g.fillStyle='#2f86d866';g.fillRect(L.nitro[0]+4,L.nitro[1]+4,142*car.n2o,28)}text('N₂O',L.nitro[0]+75,L.nitro[1]+24,15);
  const dx=(416+W-562)/2,span=W-562-416,R=Math.min(62,span/2-4);
  dial(dx,L.top+R+10,R,car.rpm/8000,'RPM ×1000',Math.round(car.rpm));
@@ -501,7 +502,7 @@ function dashboard3D(L){const cock=view()==='cockpit',cx=W/2;
  box(L.nitro,car.boost>0?'#ff8a2a':car.n2o>=1?'#2f86d8':'#1b2c48','#8fd3ee');if(car.n2o<1&&car.boost<=0){g.fillStyle='#2f86d866';g.fillRect(L.nitro[0]+4,L.nitro[1]+4,(L.nitro[2]-8)*car.n2o,28)}text('N₂O',L.nitro[0]+L.nitro[2]/2,L.nitro[1]+24,15);
  if(cock){box(L.wiper,wipers?'#c9851a':'#141a2ae6');text(T('مسّاحات','Wipers'),L.wiper[0]+37,L.wiper[1]+23,12)}
  box(L.haz,hazard?'#b3261e':'#141a2ae6');text('⚠️',L.haz[0]+37,L.haz[1]+25,17);
- const c=CARS[save.car].s;box([14,178,118,142],'#141a2ad9');text(`${c.cyl} CYL`,73,192,10,'#8a93a8');engineDraw(g,19,178,108,c.cyl);
+ phoneButton(L.phone);
  const bar=car.tb*(.6+turboSize()*.6),dm=Math.min(1,car.dmg+bodyDmg());rr(g,cock?cx-104:W-284,cock?H*.615+14:190,208,20,7,'#05070ecc');
  text(`${Math.round(car.temp)}°  ·  TURBO ${turboSize()?bar.toFixed(2):'—'}  ·  ${T('ضرر','DMG')} ${Math.round(dm*100)}%`,cock?cx:W-180,cock?H*.615+28:204,11,'#cfe9ff')}
 function speedo(x,y,r){const max=Math.ceil(TOP[6]*stats().top*3.6/40)*40,v=car.v*3.6,a=t=>Math.PI*(.75+t*1.5);
@@ -520,8 +521,11 @@ function world(){
  const R=roadNow(),rain=mode==='open'&&rainNow(),L=layout(),ry=L.top-132,rh=122,m=mods(save.car),px=car.d*24;
  const me=W*.3,lane_=l=>rh*(l+1)/4-4,flash=!!car.high,C=CARS[save.car],k=CS,half=C.w*k/2;
  SK=skyAt(phaseNow(clock+(save.played||0)));
- scenery(g,W,L.top,ry,px,R);road(g,W,ry,rh,px,R,me);
- if(rain&&BG){g.save();g.beginPath();g.rect(0,ry+2,W,rh);g.clip();g.fillStyle='rgba(30,45,75,.35)';g.fillRect(0,ry,W,rh);g.globalAlpha=.55;g.translate(0,2*ry+4);g.scale(1,-1);g.drawImage(BG,0,0,W,ry+20);g.restore();
+ scenery(g,W,L.top,ry,px,R);
+ if(fxOn()&&BG&&car.v>16){const d=Math.min(12,(car.v-16)*.3);g.globalAlpha=.3;g.drawImage(BG,-d,0,W,ry+20);g.drawImage(BG,d,0,W,ry+20);g.globalAlpha=1}
+ lightning(rain,ry);godRays();fog(ry-62,70,rain,9);
+ road(g,W,ry,rh,px,R,me);
+ if(rain&&BG){g.save();g.beginPath();g.rect(0,ry+2,W,rh);g.clip();g.fillStyle='rgba(30,45,75,.35)';g.fillRect(0,ry,W,rh);ripple(BG,ry+2,ry+2,ry+rh,.6);g.restore();
   g.fillStyle='rgba(215,232,255,.13)';layer(px,170,W,(x,i)=>{g.beginPath();g.ellipse(x+hash(i)*90,ry+14+hash(i+4)*(rh-26),34+hash(i+2)*60,2.5+hash(i+8)*3,0,0,7);g.fill()})}
  drawBumps(g,W,ry,rh,px,R,me);
  const my=ry+lane_(car.ly);
@@ -536,6 +540,7 @@ function world(){
   g.save();g.globalAlpha=lum;if(!t.me||car.on||flash)beam(g,t.x+front-6,base-(t.me?0:R.h(px+t.x-me)),t.me&&flash?680:t.me?330:200,t.me&&flash,ry-14);g.restore()}
  if(car.on&&pedal.brake>0){g.save();g.globalCompositeOperation='lighter';const bx=me-half,by=ry+lane_(car.ly),q=g.createRadialGradient(bx,by-8,2,bx,by-8,90);q.addColorStop(0,'rgba(255,30,30,.5)');q.addColorStop(1,'rgba(255,30,30,0)');g.fillStyle=q;g.fillRect(bx-90,by-98,180,180);g.restore()}
  drawPickups(R,px,me,ry,lane_);
+ if(mode==='open'&&taxiTarget()!==null){const x=me+(taxiTarget()-car.d)*24;if(x>-80&&x<W+80)passenger(x,ry-R.h(px+x-me)+2,62)}
  if(mode==='race'&&race.ghost&&count<=0){const G=race.ghost,n=time*5,a=G.pts[Math.min(G.pts.length-1,n|0)]||0,b=G.pts[Math.min(G.pts.length-1,(n|0)+1)]||a,d=a+(b-a)*(n%1),x=me+(d-car.d)*24;
   if(x>-300&&x<W+300&&CARS[G.car]){g.save();g.globalAlpha=.38;drawCar(g,x,ry+lane_(3),k,G.car,{spin:d*3,noBeam:true});g.restore();text(`👻 ${G.t.toFixed(2)}s`,x,ry+lane_(3)-CARS[G.car].h*k-8,13,'#cfe9ff')}}
  for(const t of all){if(t.x<-400||t.x>W+400)continue;const base=ry+lane_(t.l);
@@ -551,10 +556,11 @@ function world(){
    if(car.temp>112||car.dmg+bodyDmg()>.6)puff(me+half-25,base-C.h*k*.65,car.broken?'50,50,55':'220,224,232',-20-car.v*10*(car.gear<0?-1:1),-50,5,1.3)}
   else drawCar(g,t.x,base-R.h(px+t.x-me),k,t.j,{spin:t.d*3,lights:true,noBeam:true,blur:t.v>18})}
  drawParts();
+ fog(ry+30,rh,rain,26,.3);particles(rain,ry-30,R);
  cinema(g,W,L.top,paused?0:car.v,car.boost);
  if(mode==='race'){const fx=me+(race.len-car.d)*24;if(fx<W+40)for(let i=0;i<12;i++){g.fillStyle=i%2?'#fff':'#111';g.fillRect(fx+(i%2)*10,ry+i*rh/12,10,rh/12)}}
  if(mode==='story'){const fx=me+(mission.next-car.d)*24;if(fx<W+80){g.fillStyle='#ddd';g.fillRect(fx,ry-90,6,95);rr(g,fx+6,ry-90,70,36,4,'#ffc21a');text(T('محطة','STOP'),fx+41,ry-66,16,'#111')}}
- if(rain){g.fillStyle='#0a102044';g.fillRect(0,0,W,L.top);g.strokeStyle='#bcd6ff66';g.lineWidth=1.5;g.beginPath();for(let i=0;i<150;i++){const x=(hash(i)*W*1.3-clock*car.v*9)%W,y=(hash(i+7)*ry+clock*700*(.7+hash(i+3)))%(L.top);g.moveTo((x+W)%W,y);g.lineTo((x+W)%W-6,y+16)}g.stroke()}
+ if(rain){g.fillStyle='#0a102044';g.fillRect(0,0,W,L.top)}
 }
 const picker=()=>mode==='open'&&!car.on&&car.v<1;
 function pickerBtns(){const x=W/2-222;return[...[[T('خفيف','Low'),0],[T('عادي','Normal'),1],[T('كثيف','Dense'),2],[T('بلا سيارات','None'),3]].map(([t,i])=>[[x+i*112,52,108,32],t,save.traffic===i,'traffic',i]),
@@ -576,6 +582,7 @@ function hud(){const L=layout();{const q=g.createLinearGradient(0,0,0,48);q.addC
  box(L.horn);text(T('📯 المنبّه','📯 HORN'),L.horn[0]+L.horn[2]/2,L.horn[1]+L.horn[3]/2+6,L.d3?13:16);box(L.flash,car.high?'#2f86d8':'#141a2ad9',car.high?'#bfe6ff':'#38425a');text(T('🔦 ضوء عالٍ','🔦 FLASH'),L.flash[0]+L.flash[2]/2,L.flash[1]+L.flash[3]/2+5,L.d3?12:13);
  if(mode==='race'){g.fillStyle='#fff5';g.fillRect(W*.25,58,W*.5,4);for(const [d,c] of [...foes.map(f=>[f.d,'#4aa8ff']),[car.d,'#ff4d4d']]){g.fillStyle=c;g.beginPath();g.arc(W*.25+W*.5*clamp(d/race.len,0,1),60,7,0,7);g.fill()}
   if(count>-.8)text(count>0?Math.ceil(count):T('انطلق!','GO!'),W/2,130,54,count>0?'#ffc24b':'#2ee68a')}
+ taxiHud();
  if(msgT>0){g.save();if(L.d3&&view()==='cockpit')g.translate(0,0);g.font='bold 18px system-ui';const w=g.measureText(msg).width+30;rr(g,W/2-w/2,145,w,34,10,'#0b0e17d9','#ffc24b');text(msg,W/2,168,18,'#ffe37a');g.restore()}}
 function cityNight(){
  SK=skyAt(.66);const ry=H*.6;scenery(g,W,H,ry,clock*14,ROADS[0]);
@@ -599,10 +606,10 @@ function loop(now){watchSpeed(now-last);const dt=Math.min(.05,(now-last)/1000||0
  g.direction=save.lang==='ar'?'rtl':'ltr';g.clearRect(0,0,W,H);
  if(state==='play'){g.save();if(shake>0&&!paused){shake-=dt;if(save.shk!==false)g.translate((Math.random()-.5)*shake*14,(Math.random()-.5)*shake*14)}is3D()?world3D():world();dashboard();hud();g.restore();
   pops=pops.filter(p=>(p.life-=dt)>0);pops.forEach((p,i)=>{g.globalAlpha=Math.min(1,p.life);text(p.t,W*.3,H*.3-(1.4-p.life)*40-i*24,22,p.col);g.globalAlpha=1})}else menuScene();
- sound(dt);requestAnimationFrame(loop)}
+ sound(dt);radioTick();requestAnimationFrame(loop)}
 resize();home();requestAnimationFrame(loop);
 // داخل تطبيق أندرويد الملفات مضمّنة، فلا حاجة لعامل الخدمة
 const inApp=location.hostname==='appassets.androidplatform.net';
-window.appBack=()=>{if(state==='play'){if(!paused)pauseMenu();else home();return true}if(mode!==null||!menuEl.classList.contains('home')){home();return true}return false};
+window.appBack=()=>{if(state==='play'&&phoneOn){closePhone();return true}if(state==='play'){if(!paused)pauseMenu();else home();return true}if(mode!==null||!menuEl.classList.contains('home')){home();return true}return false};
 window.appPause=()=>{if(state==='play'&&!paused)pauseMenu();store();if(ac)ac.suspend()};
 if(!inApp&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
