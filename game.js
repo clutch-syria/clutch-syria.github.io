@@ -96,7 +96,7 @@ let nitro=1;if(car.boost>0){car.boost-=dt;nitro=1.7}
    const n=Math.abs(car.gear),t=900+Math.max(gas*1500,n?car.v/(TOP[n]*s.top)*7200:gas*6000);car.rpm+=(t-car.rpm)*Math.min(1,dt*8);
    if(n)car.v+=gas*PULL[n]*s.power*nitro*Math.max(0,1-Math.pow(car.v/(TOP[n]*s.top*(nitro>1?1.15:1)),5))*dt}
  }else{
-  car.c=cl>car.c?cl:Math.max(cl,car.c-dt*1.8);
+  car.c=cl>car.c?cl:Math.max(cl,car.c-dt*.85);
   if(car.on){const e=gr?clamp((.85-car.c)/.65,0,1):0;
    car.rpm+=(900+gas*6500-car.rpm)*Math.min(1,dt*4*(1-e));
    const vi=gg===1||gr<0?900/7200*TOP[1]*s.top:0;
@@ -350,7 +350,8 @@ function layout(){const b=H-12,top=H-222,cx=W/2;
 const inside=(r,x,y)=>x>=r[0]&&x<=r[0]+r[2]&&y>=r[1]&&y<=r[1]+r[3];
 function toGame(ev){const x=rot?ev.clientY:ev.clientX,y=rot?innerWidth-ev.clientX:ev.clientY;return[x/K,y/K]}
 const gates=r=>({xs:[0,1,2,3].map(i=>r[0]+22+i*(r[2]-44)/3),ys:[r[1]+34,r[1]+r[3]/2,r[1]+r[3]-34]});
-function pedalVal(r,y){return clamp((y-r[1])/(r[3]*.75),.15,1)}
+const pedalFrom={};
+function pedalVal(r,y,y0){return clamp(1-Math.max(0,y0-y-8)/(r[3]*.6),0,1)}
 function moveKnob(h,x,y){if(!car)return;const {xs,ys}=gates(layout().shift),k=car.knob;
  if(k.row===0){let col=0;xs.forEach((v,i)=>{if(Math.abs(v-x)<Math.abs(xs[col]-x))col=i});k.col=col}
  const dy=y-ys[1],row=dy<-32?-1:dy>32?1:0;
@@ -369,7 +370,7 @@ cv.addEventListener('pointerdown',ev=>{ev.preventDefault();goFull();audio();if(s
   if(view()==='cockpit'){if(hit('wiper')){wipers=!wipers;click();return}if(hit('haz')){hazard=!hazard;click();return}
    const wx=W/2,wy=H+8,dd=Math.hypot(x-wx,y-wy);if(dd<50){held[ev.pointerId]='horn';return}}
   else if(hit('haz')){hazard=!hazard;click();return}}
- for(const p of ['clutch','brake','gas'])if(hit(p)){held[ev.pointerId]=p;pedal[p]=pedalVal(L[p],y);if(p==='gas')pedal.brake=0;return}
+ for(const p of ['clutch','brake','gas'])if(hit(p)){held[ev.pointerId]=p;pedalFrom[ev.pointerId]=y;pedal[p]=1;if(p==='gas')pedal.brake=0;return}
  if(hit('shift')){held[ev.pointerId]='shift';moveKnob(null,x,y);return}
  if(hit('lUp')||hit('rUp'))lane(-1);else if(hit('lDn')||hit('rDn'))lane(1);
  else if(hit('ign'))ignition();else if(hit('pause'))pauseMenu();else if(hit('retry')){click();restart&&restart()}
@@ -378,7 +379,7 @@ cv.addEventListener('pointerdown',ev=>{ev.preventDefault();goFull();audio();if(s
  else if(hit('horn')){held[ev.pointerId]='horn'}else if(hit('flash')){car.high=!car.high;click()}
  else if(hit('nitro')&&car.n2o>=1&&car.on){car.n2o=0;car.boost=3}});
 cv.addEventListener('pointermove',ev=>{const h=held[ev.pointerId];if(!h||state!=='play')return;const [x,y]=toGame(ev);
- if(h==='wheel')turnWheel(x,y);else if(h==='shift')moveKnob(h,x,y);else if(h in pedal)pedal[h]=pedalVal(layout()[h],y)});
+ if(h==='wheel')turnWheel(x,y);else if(h==='shift')moveKnob(h,x,y);else if(h in pedal)pedal[h]=pedalVal(layout()[h],y,pedalFrom[ev.pointerId])});
 const up=ev=>{const h=held[ev.pointerId];delete held[ev.pointerId];if(h==='wheel')dropWheel();if(h in pedal&&!(h==='brake'&&save.brakeStay&&pedal.brake>.3))pedal[h]=0};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 addEventListener('contextmenu',e=>e.preventDefault());
@@ -439,10 +440,27 @@ function dial(x,y,r,v,label,value){bezel(x,y,r);
  g.lineWidth=2;g.strokeStyle='#8a93a8';for(let i=0;i<=7;i++){const t=a(i/7);g.beginPath();g.moveTo(x+Math.cos(t)*r*.72,y+Math.sin(t)*r*.72);g.lineTo(x+Math.cos(t)*r*.9,y+Math.sin(t)*r*.9);g.stroke();if(r>40)text(i,x+Math.cos(t)*r*.57,y+Math.sin(t)*r*.57+4,10,'#aab')}
  g.strokeStyle='#ffc24b';g.lineWidth=3;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a(clamp(v,0,1)))*r*.8,y+Math.sin(a(clamp(v,0,1)))*r*.8);g.stroke();
  text(value,x,y+r*.55,r>40?15:10);text(label,x,y+r+12,10,'#8a93a8')}
-function pedalDraw(r,v,col,name){box(r,'#0d111d');const h=46,y=r[1]+10+v*(r[3]-h-20);g.fillStyle='#222a3c';g.fillRect(r[0]+r[2]/2-7,r[1]+8,14,y-r[1]);
- rr(g,r[0]+10,y+5,r[2]-20,h,9,'#0009');rr(g,r[0]+10,y,r[2]-20,h,9,col);{const q=g.createLinearGradient(0,y,0,y+h);q.addColorStop(0,'rgba(255,255,255,.5)');q.addColorStop(.3,'rgba(255,255,255,.05)');q.addColorStop(1,'rgba(0,0,0,.45)');rr(g,r[0]+10,y,r[2]-20,h,9,q,'#ffffff55',1.2)}
- for(let i=0;i<4;i++){rr(g,r[0]+18,y+8+i*9,r[2]-36,4,2,'#0008');rr(g,r[0]+18,y+12+i*9,r[2]-36,1.4,1,'#fff5')}
- text(`${name} ${Math.round(v*100)}%`,r[0]+r[2]/2,r[1]+r[3]+12,13)}
+// دعسات بشكل الحقيقية: الوقود طويلة معلّقة من الأسفل، والمكابح والقابض بذراع ونعل مطاطي
+function pedalDraw(r,v,col,name){const[x,y,w,h]=r,cx=x+w/2,gas=col==='#4fc47a',brake=col==='#e2564b',floor=y+h-4;
+ const bg=g.createLinearGradient(0,y,0,y+h);bg.addColorStop(0,'#05070c55');bg.addColorStop(1,'#05070ce6');rr(g,x,y,w,h,12,bg,v>.02?col:'#ffffff22',v>.02?2.5:1);
+ const metal=(x0,x1)=>{const q=g.createLinearGradient(x0,0,x1,0);q.addColorStop(0,'#5d6473');q.addColorStop(.3,'#e8ebf1');q.addColorStop(.55,'#a7aebc');q.addColorStop(1,'#4a505e');return q};
+ const poly=(fill,p,line)=>{g.beginPath();g.moveTo(p[0],p[1]);for(let k=2;k<p.length;k+=2)g.lineTo(p[k],p[k+1]);g.closePath();g.fillStyle=fill;g.fill();if(line){g.strokeStyle=line;g.lineWidth=1.5;g.stroke()}};
+ const bolt=(bx,by)=>{g.fillStyle='#d5d9e2';g.beginPath();g.arc(bx,by,3.2,0,7);g.fill();g.fillStyle='#333a48';g.beginPath();g.arc(bx,by,1.3,0,7);g.fill()};
+ if(gas){const top=y+14+v*h*.16,bot=floor-22,wt=w*(.44-v*.07),wb=w*.5;
+  g.fillStyle='#0009';g.beginPath();g.ellipse(cx+5,bot+8,wb*.6,9,0,0,7);g.fill();
+  poly(metal(cx-wb/2,cx+wb/2),[cx-wt/2,top,cx+wt/2,top,cx+wb/2,bot,cx-wb/2,bot],'#1b1f29');
+  const n=7;for(let k=0;k<n;k++){const t=(k+.7)/(n+.4),yy=top+(bot-top)*t,ww=(wt+(wb-wt)*t)*.66;rr(g,cx-ww/2,yy-3,ww,6,3,'#171a22');g.fillStyle='#ffffff30';g.fillRect(cx-ww/2+3,yy+3,ww-6,1.2)}
+  bolt(cx,top+7);rr(g,cx-wb*.62,bot-1,wb*1.24,11,4,'#2b303c','#767e90',1)}
+ else{const pw=w*(brake?.78:.62),ph=brake?34:40,py=y+16+v*(h*.42),ax=cx+(brake?0:6);
+  // الذراع المعدني من أرضية السيارة إلى النعل
+  g.lineCap='round';g.strokeStyle='#0009';g.lineWidth=16;g.beginPath();g.moveTo(ax+8,floor-14);g.quadraticCurveTo(ax+22,py+ph+26,cx+6,py+ph/2+6);g.stroke();
+  g.strokeStyle=metal(ax-9,ax+17);g.lineWidth=12;g.beginPath();g.moveTo(ax,floor-18);g.quadraticCurveTo(ax+16,py+ph+22,cx,py+ph/2);g.stroke();g.lineCap='butt';
+  rr(g,ax-16,floor-22,32,12,4,'#2b303c','#767e90',1);bolt(ax-9,floor-16);bolt(ax+9,floor-16);
+  rr(g,cx-pw/2+4,py+7,pw,ph*(1-v*.14),9,'#000b');rr(g,cx-pw/2,py,pw,ph*(1-v*.14),9,metal(cx-pw/2,cx+pw/2),'#1b1f29',1.5);
+  const ih=ph*(1-v*.14)-9;rr(g,cx-pw/2+4,py+4,pw-8,ih,6,'#181b23');
+  for(let k=0;k<3;k++){const yy=py+4+ih*(k+.5)/3;g.fillStyle='#3b4150';g.fillRect(cx-pw/2+9,yy-2,pw-18,3.5);g.fillStyle='#ffffff25';g.fillRect(cx-pw/2+9,yy+1.5,pw-18,1)}}
+ rr(g,cx-20,floor-7,40,4,2,col);
+ text(`${name} ${Math.round(v*100)}%`,cx,y+h+12,13)}
 // ترتيب الإشعال الحقيقي: موضع كل أسطوانة في الدورة
 const FIRE={3:[0,2,1],4:[0,3,1,2],6:[0,4,2,5,1,3],8:[0,7,3,2,5,4,6,1]};
 function engineDraw(g,x0,ey,wid,n){
