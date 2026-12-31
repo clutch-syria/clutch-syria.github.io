@@ -5,6 +5,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# بناء واحد كل مرة، حتى لا تحلّ نسخة أقدم محلّ الأحدث
+concurrency:
+  group: apk-release
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
