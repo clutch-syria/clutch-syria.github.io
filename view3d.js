@@ -22,8 +22,9 @@ function rearCar(g,x,y,m,i,o={}){
  const C=CARS[i],D=carDims(i),w=D.w*m,h=D.h*m,col=carColor(i,o.hue),style=i%4;
  g.save();g.translate(x,y);
  const sh=g.createRadialGradient(0,0,0,0,0,w*.7);if(o.hop){sh.addColorStop(.01,'rgba(0,0,0,.7)')}sh.addColorStop(0,'rgba(0,0,0,.7)');sh.addColorStop(1,'rgba(0,0,0,0)');g.save();g.scale(1,.18);g.fillStyle=sh;g.fillRect(-w,-w,w*2,w*2);g.restore();
- g.translate(0,o.hop||0);wheels3D(g,w,h,o.spin||0,o.steer||0);
+ g.translate(0,o.hop||0);wheels3D(g,w,h,o.spin||0);
  g.translate(0,o.bob||0);if(o.roll){g.translate(0,-h*.22);g.rotate(o.roll);g.translate(0,h*.22)}
+ g.translate(0,-h*.075);
  const paint=(y0,y1)=>{const q=g.createLinearGradient(0,y0,0,y1);q.addColorStop(0,shadeRGB(col,.35));q.addColorStop(.35,shadeRGB(col,0));q.addColorStop(1,shadeRGB(col,-.45));return q};
  const glass=(y0,y1)=>{const q=g.createLinearGradient(0,y0,0,y1);q.addColorStop(0,'#8fb4d8');q.addColorStop(.5,'#2a3d5c');q.addColorStop(1,'#0e1626');return q};
  const poly=(fill,...p)=>{g.fillStyle=fill;g.beginPath();for(let k=0;k<p.length;k+=2)g.lineTo(p[k],p[k+1]);g.closePath();g.fill()};
@@ -56,13 +57,23 @@ function rearCar(g,x,y,m,i,o={}){
  g.fillStyle='#b7bcc8';for(const s of (C.power>1.1?[-1,1]:[-1])){g.beginPath();g.ellipse(s*w*.3,-h*.15,w*.045,h*.028,0,0,7);g.fill();g.fillStyle='#111';g.beginPath();g.ellipse(s*w*.3,-h*.15,w*.028,h*.018,0,0,7);g.fill();g.fillStyle='#b7bcc8'}
  g.restore()}
 
-// الدواليب: نقشة الإطار تتحرك مع السير، والأماميان يظهران ويتجهان مع المقود
-function wheels3D(g,w,h,spin,steer){
- const tyre=(x,y,tw,th,off)=>{g.save();rr(g,x-tw/2,y-th,tw,th,tw*.28,'#0d0e12');g.beginPath();g.rect(x-tw/2,y-th+2,tw,th-3);g.clip();
-  const sp=th/4,o=(((-off*th*.16)%sp)+sp)%sp;g.strokeStyle='#474c5c';g.lineWidth=Math.max(1,th*.075);for(let k=-1;k<5;k++){const yy=y-th+k*sp+o;g.beginPath();g.moveTo(x-tw*.46,yy);g.lineTo(x,yy+sp*.45);g.lineTo(x+tw*.46,yy);g.stroke()}g.restore()};
- const hub=(x,y,rx,ry)=>{g.fillStyle='#0d0e12';g.beginPath();g.ellipse(x,y,rx*1.6,ry*1.45,0,0,7);g.fill();g.fillStyle='#8d96a8';g.beginPath();g.ellipse(x,y,rx,ry,0,0,7);g.fill();g.strokeStyle='#2a2f3d';g.lineWidth=Math.max(1,rx*.45);g.beginPath();for(let k=0;k<5;k++){const a=spin+k*1.2566;g.moveTo(x,y);g.lineTo(x+Math.cos(a)*rx,y+Math.sin(a)*ry)}g.stroke()};
- for(const s of [-1,1])tyre(s*w*.55+steer*w*.07,-h*.13,w*(.12+Math.abs(steer)*.05),h*.25,spin);
- for(const s of [-1,1]){tyre(s*w*.45,0,w*.21,h*.27,spin);hub(s*w*.555,-h*.13,w*.028,h*.085)}}
+// الدواليب الخلفية فقط، ولا يظهر منها إلا ما تحت الهيكل: مطاط عريض بحواف مستديرة ونقشة تتحرك مع السير
+function wheels3D(g,w,h,spin){
+ const tw=w*.21,th=h*.36,x0=w*.355;
+ // ظل أسفل السيارة والمحور الخلفي
+ g.fillStyle='#05060a';g.fillRect(-w*.33,-h*.2,w*.66,h*.1);
+ g.fillStyle='#1b1e27';g.fillRect(-x0,-h*.11,x0*2,h*.028);g.beginPath();g.ellipse(0,-h*.096,w*.055,h*.038,0,0,7);g.fill();
+ for(const s of [-1,1]){const x=s*x0,l=x-tw/2;
+  const side=g.createLinearGradient(l,0,l+tw,0);side.addColorStop(0,'#030304');side.addColorStop(.18,'#1d1f26');side.addColorStop(.5,'#2e313b');side.addColorStop(.82,'#1d1f26');side.addColorStop(1,'#030304');
+  rr(g,l,-th,tw,th,tw*.2,side);
+  g.save();g.beginPath();g.rect(l+tw*.07,-th+2,tw*.86,th-4);g.clip();
+  // قنوات طولية ثم فصوص النقشة المتحركة
+  const sp=th/6,o=(((-spin*th*.16)%sp)+sp)%sp;g.strokeStyle='#040406';g.lineWidth=Math.max(1.2,th*.05);
+  for(let k=-1;k<7;k++){const y=-th+k*sp+o;g.beginPath();g.moveTo(l,y-sp*.35);g.lineTo(x-tw*.14,y+sp*.2);g.moveTo(x+tw*.14,y+sp*.2);g.lineTo(l+tw,y-sp*.35);g.moveTo(x-tw*.1,y+sp*.45);g.lineTo(x+tw*.1,y+sp*.45);g.stroke()}
+  g.lineWidth=Math.max(1.5,tw*.055);g.beginPath();for(const dx of [-.15,.15]){g.moveTo(x+tw*dx,-th);g.lineTo(x+tw*dx,0)}g.stroke();g.restore();
+  // استدارة الإطار وملامسته للأرض
+  const round=g.createLinearGradient(0,-th,0,0);round.addColorStop(0,'rgba(0,0,0,.85)');round.addColorStop(.55,'rgba(0,0,0,0)');round.addColorStop(.86,'rgba(160,170,195,.16)');round.addColorStop(1,'rgba(0,0,0,.6)');rr(g,l,-th,tw,th,tw*.2,round,'#000',1.2);
+  g.fillStyle='#000c';g.beginPath();g.ellipse(x,0,tw*.62,Math.max(2,h*.018),0,0,7);g.fill()}}
 
 // ---------- الإسقاط ----------
 function camera3D(){const cock=view()==='cockpit';
@@ -119,7 +130,6 @@ function carSide(C,B,hue,roll){const yaw=car.yaw;if(Math.abs(yaw)<.015)return;
  const D=carDims(save.car),x=laneX(car.ly),s=yaw>0?-1:1,len=D.big?6:4.2,col=carColor(save.car,hue),lean=roll*D.h*.7;
  const P=(dx,z,y)=>proj(C,B,x+dx+(y>.5?lean:0),z,y),rx=s*D.w*.46,fx=rx+Math.sin(yaw)*len,z1=C.zp+len*Math.cos(yaw);
  const face=(fill,...pts)=>{g.fillStyle=fill;g.beginPath();for(const q of pts)g.lineTo(q[0],q[1]);g.closePath();g.fill()};
- for(const [a,z] of [[fx,z1-.8]]){const q=P(a,z,.32);g.fillStyle='#0d0e12';g.beginPath();g.ellipse(q[0],q[1],q[2]*.16,q[2]*.32,0,0,7);g.fill()}
  face(shadeRGB(col,-.3),P(rx,C.zp,.3),P(fx,z1,.3),P(fx,z1,D.h*.55),P(rx,C.zp,D.h*.57));
  face('#1c2a44',P(rx*.85,C.zp,D.h*.6),P(fx-rx*.2,z1-len*.3,D.h*.6),P(fx-rx*.35,z1-len*.45,D.h*.93),P(rx*.65,C.zp,D.h*.95))}
 // دخان وعوادم خلف السيارة: يندفع مع اتجاه الحركة، للأمام عند الرجوع
